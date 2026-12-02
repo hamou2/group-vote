@@ -55,6 +55,8 @@ jobs:
           grep -Fq "expires_at_ms" "$endpoint"
           grep -Fq "file.size > MAX_PHOTO_BYTES" "$endpoint"
           grep -Fq "type.matches(bytes)" "$endpoint"
+          grep -Fq "last_photo_upload_at" "$endpoint"
+          grep -Fq "content-length" "$endpoint"
           grep -Fq "/storage/v1/object/participant-photos/" "$endpoint"
           if grep -RIn "supabase.storage" src/components/vote/ProfileFields.jsx; then
             echo "Participant photo upload must not bypass the authenticated server endpoint."
