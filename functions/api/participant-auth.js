@@ -214,13 +214,22 @@ async function rotateRecovery(env, body) {
   if(!participant)return {body:{error:'انتهت الجلسة، سجّل بياناتك من جديد.'},status:401};
   const code=randomRecoveryCode();
   const tokenHash=await sha256Hex(body.token);
-  const sessionQ=new URLSearchParams({select:'id',token_hash:`eq.${tokenHash}`,limit:'1'});
-  const session=(await readRows(env,'participant_sessions',sessionQ.toString()))[0];
-  if(!session)return {body:{error:'انتهت الجلسة، سجّل بياناتك من جديد.'},status:401};
-  const participantQ=new URLSearchParams({id:`eq.${participant.id}`});
-  await writeRows(env,'participants','PATCH',participantQ.toString(),{recovery_code:code});
-  const sessionQ2=new URLSearchParams({id:`eq.${session.id}`});
-  await writeRows(env,'participant_sessions','PATCH',sessionQ2.toString(),{recovery_code_hash:await sha256Hex(normalizeCode(code))});
+  const base=String(env.SUPABASE_URL||'').replace(/\\/+$/,'');
+  const key=String(env.SUPABASE_SERVICE_ROLE_KEY||'');
+  const response=await fetch(`${base}/rest/v1/rpc/participant_rotate_recovery`,{
+    method:'POST',
+    headers:{apikey:key,Authorization:`Bearer ${key}`,'content-type':'application/json'},
+    body:JSON.stringify({
+      p_participant_id:participant.id,
+      p_token_hash:tokenHash,
+      p_new_recovery_code:code,
+      p_new_recovery_hash:await sha256Hex(normalizeCode(code)),
+    }),
+    signal:AbortSignal.timeout(10000),
+  });
+  if(!response.ok)throw new Error(`Participant recovery rotation RPC failed: ${response.status}`);
+  const result=await response.json();
+  if(result!==true)return {body:{error:'انتهت الجلسة، سجّل بياناتك من جديد.'},status:401};
   return {body:{recovery_code:code},status:200};
 }
 
