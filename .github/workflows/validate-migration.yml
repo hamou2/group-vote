@@ -72,6 +72,8 @@ jobs:
           grep -Fq 'recovery_code_hash: `eq.${hash}`' "$endpoint"
           grep -Fq "const consumed = await writeRows(env, 'participant_sessions', 'DELETE'" "$endpoint"
           grep -Fq "if (!consumed.length)" "$endpoint"
+          grep -Fq "expires_at_ms" "$endpoint"
+          grep -Fq "Number(session.expires_at_ms)>Date.now()" "$endpoint"
           grep -Fq "session.recovery_code_hash = await sha256Hex(normalizeCode(recoveryCode))" "$endpoint"
       - name: Test legacy-compatible auth cryptography
         run: npm run test:auth
