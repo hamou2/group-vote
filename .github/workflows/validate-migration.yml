@@ -69,6 +69,9 @@ jobs:
           grep -Fq "Recovery codes are single-use" "$endpoint"
           grep -Fq "const nextRecoveryCode = randomRecoveryCode()" "$endpoint"
           grep -Fq "issueSession(env,participant.id,nextRecoveryCode)" "$endpoint"
+          grep -Fq "recovery_code_hash: `eq.${hash}`" "$endpoint"
+          grep -Fq "const consumed = await writeRows(env, 'participant_sessions', 'DELETE'" "$endpoint"
+          grep -Fq "if (!consumed.length)" "$endpoint"
           grep -Fq "session.recovery_code_hash = await sha256Hex(normalizeCode(recoveryCode))" "$endpoint"
       - name: Test legacy-compatible auth cryptography
         run: npm run test:auth
