@@ -69,5 +69,14 @@ Additional migrations for recovery rotation / participant auth rate limiting wer
 4. Continue with the admin group-isolation audit, reservations concurrency, then full data-migration inventory and validation.
 5. Give the user one concise next action only when a real external setup step is required.
 
+## آخر مراجعة فعلية — 2026-12-02
+- آخر commit معروف على فرع النقل بعد إصلاحات المراجعة: `bf70d8d18a3ed0f0bca078a1ffbae966a0db42ba` (تحقق من رأس الفرع قبل الاعتماد عليه).
+- إصلاح منع ترقية الأدمن غير المرتبط بمجموعة تلقائيًا إلى 3B في `functions/api/admin-auth.js` و`functions/api/admin-polls.js` و`functions/api/poll-state.js`.
+- إصلاح تصفية حجوزات المشاركين في تفاصيل التصويت ولوحة الحالة حسب مجموعة التصويت/الأدمن، مع إبقاء مقاعد الأدمن، والسماح بالسجلات القديمة غير المرتبطة بمجموعة في نطاق 3B فقط.
+- أضيفت تأكيدات CI لهذه الحدود الأمنية، وتم نقل خطوة `npm audit` إلى نهاية الـworkflow حتى لا تمنع اختبارات المصادقة والبناء من التنفيذ.
+- آخر تشغيل GitHub Actions تمت مراجعته فشل عند `npm audit --omit=dev --audit-level=high` بسبب إصدار Zod أقل من 4.6.6؛ كما أظهر تحذير Quill 2.0.3. لا يوجد حتى الآن تشغيل أخضر مؤكد على آخر تعديلات الفرع.
+- آخر محاولة Cloudflare Preview شوهدت على commit `6a75f0f` كانت Failed / Not deployed؛ لا يوجد Preview ناجح مؤكد على آخر commit.
+- لا يوجد تصدير Base44 فعلي أو import أو reconciliation مكتمل داخل المستودع. جداول الهدف 15 جدولًا؛ ملف `supabase/verification/001_data_reconciliation.sql` للقراءة فقط. لا تلمس بيانات الإنتاج.
+
 ## Suggested first message in the new chat
 "نكمل مشروع Groups Vote من ملف التسليم ده. افحص آخر حالة فعلية للمستودع والفرع والاختبارات أولًا، وبعدها كمل إصلاح صلاحيات الأدمن وعزل المجموعات والحجوزات ونقل كل بيانات Base44 إلى Supabase، ثم Cloudflare Pages. لا تفترض أن أي تعديل سابق نجح قبل التحقق، ولا تلمس main أو بيانات الإنتاج قبل اختبارات كاملة."
