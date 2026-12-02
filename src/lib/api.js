@@ -103,11 +103,11 @@ export const api = {
     }
   },
   adminAuth: (action, payload) =>
-    invoke('adminAuth', { ...(payload || {}), action, token: getAdminToken() }),
+    callCloudflare('/api/admin-auth', { ...(payload || {}), action, token: getAdminToken() }),
   adminPolls: (action, payload) =>
-    invoke('adminPolls', { ...(payload || {}), action, token: getAdminToken() }),
+    callCloudflare('/api/admin-polls', { ...(payload || {}), action, token: getAdminToken() }),
   adminData: (action, payload) =>
-    invoke('adminData', { ...(payload || {}), action, token: getAdminToken() }),
+    callCloudflare('/api/admin-data', { ...(payload || {}), action, token: getAdminToken() }),
   roster: (action, payload) =>
     invoke('rosterAdmin', { ...(payload || {}), action, token: getAdminToken() }),
   rosterGenerate: (payload) =>
