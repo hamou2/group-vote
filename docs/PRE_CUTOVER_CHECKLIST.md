@@ -43,3 +43,11 @@ Do not switch the production domain, delete Base44 data, or remove the Base44 in
 4. Roster generation, editing, wishes and approval pass.
 5. Cloudflare Pages Preview works with production-like secrets.
 6. A rollback procedure and a fresh backup are verified.
+
+## Participant authentication endpoint (in progress)
+- A Cloudflare Pages endpoint now exists at `POST /api/participant-auth`.
+- Implemented actions: `loginWithPassword` and `restore`, using the existing PBKDF2-SHA256 parameters and SHA-256 token hashes.
+- The endpoint uses the server-only `SUPABASE_SERVICE_ROLE_KEY`; it does not expose the key to the browser.
+- The frontend is intentionally NOT switched to this endpoint yet. Confirm participant rows and password hashes have been imported and reconciled first.
+- Not yet implemented on Supabase: registration, recovery-code login, profile update, account deletion, and recovery-code rotation. These remain on Base44 until their equivalents are complete.
+- Before cutover, add endpoint integration tests against a staging Supabase project, including invalid password, expired/missing session, deleted participant, and legacy password verification.
