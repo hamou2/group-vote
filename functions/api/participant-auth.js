@@ -1,4 +1,4 @@
-import { randomToken, sha256Hex, verifyPassword } from '../_shared/crypto.js';
+import { randomRecoveryCode, randomToken, sha256Hex, verifyPassword } from '../_shared/crypto.js';
 
 const SESSION_TTL_MS = 365 * 24 * 60 * 60 * 1000;
 const json = (body, status = 200) => new Response(JSON.stringify(body), {
@@ -125,6 +125,40 @@ async function deleteAccount(env, body) {
   return {body:{deleted:true},status:200};
 }
 
+
+function normalizeCode(value) {
+  return String(value || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+}
+async function recoverAccount(env, body) {
+  const code=normalizeCode(body.recovery_code);
+  if(code.length<6)return {body:{error:'كود الاستعادة غير صحيح.'},status:400};
+  const hash=await sha256Hex(code);
+  const q=new URLSearchParams({select:'id,participant_id',recovery_code_hash:`eq.${hash}`,limit:'1'});
+  const session=(await readRows(env,'participant_sessions',q.toString()))[0];
+  if(!session)return {body:{error:'كود الاستعادة غير صحيح.'},status:400};
+  const pq=new URLSearchParams({select:'*',id:`eq.${session.participant_id}`,deleted_at:'is.null',limit:'1'});
+  const participant=(await readRows(env,'participants',pq.toString()))[0];
+  if(!participant)return {body:{error:'كود الاستعادة غير صحيح.'},status:400};
+  const token=await issueSession(env,participant.id);
+  const update=new URLSearchParams({id:`eq.${participant.id}`});
+  await writeRows(env,'participants','PATCH',update.toString(),{last_seen_at:new Date().toISOString()});
+  return {body:{token,participant:ownProfile(participant)},status:200};
+}
+async function rotateRecovery(env, body) {
+  const participant=await authenticatedParticipant(env,body.token);
+  if(!participant)return {body:{error:'انتهت الجلسة، سجّل بياناتك من جديد.'},status:401};
+  const code=randomRecoveryCode();
+  const tokenHash=await sha256Hex(body.token);
+  const sessionQ=new URLSearchParams({select:'id',token_hash:`eq.${tokenHash}`,limit:'1'});
+  const session=(await readRows(env,'participant_sessions',sessionQ.toString()))[0];
+  if(!session)return {body:{error:'انتهت الجلسة، سجّل بياناتك من جديد.'},status:401};
+  const participantQ=new URLSearchParams({id:`eq.${participant.id}`});
+  await writeRows(env,'participants','PATCH',participantQ.toString(),{recovery_code:code});
+  const sessionQ2=new URLSearchParams({id:`eq.${session.id}`});
+  await writeRows(env,'participant_sessions','PATCH',sessionQ2.toString(),{recovery_code_hash:await sha256Hex(normalizeCode(code))});
+  return {body:{recovery_code:code},status:200};
+}
+
 async function issueSession(env, participantId) {
   const token = randomToken(32);
   const expiresAt = Date.now() + SESSION_TTL_MS;
@@ -198,6 +232,8 @@ async function loginWithPassword(env, body) {
 export async function onRequestPost({ request, env }) {
   try {
     const body = await request.json().catch(() => ({}));
+    if (body.action === 'recover') { const result=await recoverAccount(env,body); return json(result.body,result.status); }
+    if (body.action === 'rotateRecovery') { const result=await rotateRecovery(env,body); return json(result.body,result.status); }
     if (body.action === 'loginWithPassword') {
       const result = await loginWithPassword(env, body);
       return json(result.body, result.status);
