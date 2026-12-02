@@ -23,7 +23,7 @@ async function db(env, table, method = 'GET', query = '', body) {
   const response = await fetch(`${url}/rest/v1/${table}${query ? `?${query}` : ''}`, {
     method,
     headers: {
-      apikey: key, Authorization: `Bearer ${key}`, 'content-type': 'application/json',
+      apikey: key, 'content-type': 'application/json',
       Prefer: 'return=representation',
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -142,7 +142,7 @@ export async function onRequestPost({ request, env }) {
         diagnosticStage = 'failed_login_rpc';
         const lockResponse = await fetch(`${config(env).url}/rest/v1/rpc/record_admin_failed_login`, {
           method: 'POST',
-          headers: { apikey: config(env).key, Authorization: `Bearer ${config(env).key}`, 'content-type': 'application/json' },
+          headers: { apikey: config(env).key, 'content-type': 'application/json' },
           body: JSON.stringify({ p_admin_id: admin.id, p_now_ms: Date.now(), p_max_attempts: MAX_FAILED_ATTEMPTS, p_lock_window_ms: LOCK_WINDOW_MS }),
           signal: AbortSignal.timeout(8000),
         });
