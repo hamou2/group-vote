@@ -186,14 +186,23 @@ async function recoverAccount(env, body) {
   const pq=new URLSearchParams({select:'*',id:`eq.${session.participant_id}`,deleted_at:'is.null',limit:'1'});
   const participant=(await readRows(env,'participants',pq.toString()))[0];
   if(!participant)return {body:{error:'كود الاستعادة غير صحيح.'},status:400};
-  // Recovery codes are single-use: rotate immediately after successful recovery.
+  // Consume the recovery-code-bearing session first. DELETE ... RETURNING is
+  // atomic: only one concurrent request can obtain the deleted row.
+  const consumeQ = new URLSearchParams({
+    id: `eq.${session.id}`,
+    participant_id: `eq.${participant.id}`,
+    recovery_code_hash: `eq.${hash}`,
+  });
+  const consumed = await writeRows(env, 'participant_sessions', 'DELETE', consumeQ.toString(), {});
+  if (!consumed.length) return {body:{error:'كود الاستعادة غير صحيح أو تم استخدامه.'},status:400};
+
   const nextRecoveryCode = randomRecoveryCode();
-  const token=await issueSession(env,participant.id,nextRecoveryCode);
   const update=new URLSearchParams({id:`eq.${participant.id}`});
   const updated=(await writeRows(env,'participants','PATCH',update.toString(),{
     last_seen_at:new Date().toISOString(),
     recovery_code:nextRecoveryCode,
   }))[0] || {...participant,recovery_code:nextRecoveryCode};
+  const token=await issueSession(env,participant.id,nextRecoveryCode);
   return {body:{token,participant:ownProfile(updated)},status:200};
 }
 async function rotateRecovery(env, body) {
