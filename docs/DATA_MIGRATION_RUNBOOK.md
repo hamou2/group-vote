@@ -15,7 +15,7 @@ The target schema in `supabase/migrations/0002_initial_schema.sql` contains thes
 - Voting: `polls`, `departments`, `reservations`, `group_settings`
 - Rosters: `roster_schedules`, `roster_settings`, `roster_people`, `roster_wishes`
 
-The repository contains the target schema and this runbook. It does **not** contain a verified Base44 export or a completed import/reconciliation. Source entity names, source row counts, password-hash compatibility, and legacy null-group ownership still need confirmation from an actual Base44 export.
+A Base44 CSV export has now been received and inspected at the file/column/count level. It contains 12 AdminUser, 1 Participant, 5 ParticipantSession, 5 AdminSession, 10 RosterPerson, 2 RosterSchedule, 2 RosterSettings, 109 AdminAuditLog, and 1 AdminLoginLog rows. Department, Poll, Reservation, RosterWish, and AdminPasswordRequest exports are empty. This is a source snapshot only: no import or reconciliation has been run, and field-level authentication compatibility and legacy group ownership still require validation. The export includes Base44 metadata columns (updated_date, created_by_id, is_sample); migration 0014 adds matching target columns so those fields can be retained.
 
 ## Required source snapshot
 
@@ -27,7 +27,7 @@ The repository contains the target schema and this runbook. It does **not** cont
 
 ## Import order
 
-Import parent records before dependent records. Use the same original IDs and preserve source timestamps and soft-delete markers.
+Import parent records before dependent records. Use the same original IDs and preserve source timestamps, Base44 metadata columns, and soft-delete markers.
 
 1. `admin_users`
 2. `participants`
@@ -42,7 +42,7 @@ Import parent records before dependent records. Use the same original IDs and pr
 11. `roster_people`
 12. `roster_wishes`
 
-For every entity, map source fields explicitly to target columns. Do not assume similarly named fields have identical meaning or units. In particular verify timestamps, millisecond expiry fields, group labels, reservation ordering, admin-seat flags, soft-deletion fields, and roster JSON structures and approved/deleted schedule state.
+For every entity, map source fields explicitly to target columns, including `created_date`, `updated_date`, `created_by_id`, and `is_sample`. Do not assume similarly named fields have identical meaning or units. In particular verify timestamps, millisecond expiry fields, group labels, reservation ordering, admin-seat flags, soft-deletion fields, and roster JSON structures and approved/deleted schedule state.
 
 ## Sensitive authentication fields
 
