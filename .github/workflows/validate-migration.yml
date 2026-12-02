@@ -45,14 +45,21 @@ jobs:
           grep -Fq "create table if not exists public.poll_change_events" "$migration"
           grep -Fq "alter publication supabase_realtime add table public.poll_change_events" "$migration"
           grep -Fq "create trigger reservations_emit_change_event" "$migration"
-      - name: Verify participant photo storage restrictions
+      - name: Verify authenticated participant photo uploads
         shell: bash
         run: |
-          migration="supabase/migrations/0005_participant_photo_storage.sql"
-          grep -Fq "'participant-photos'" "$migration"
-          grep -Fq "5242880" "$migration"
-          grep -Fq "to anon, authenticated" "$migration"
-          grep -Fq "name like 'photos/%'" "$migration"
+          migration="supabase/migrations/0006_lock_down_participant_photo_uploads.sql"
+          endpoint="functions/api/participant-photo.js"
+          grep -Fq "drop policy if exists participant_photos_public_insert" "$migration"
+          grep -Fq "participant_sessions" "$endpoint"
+          grep -Fq "expires_at_ms" "$endpoint"
+          grep -Fq "file.size > MAX_PHOTO_BYTES" "$endpoint"
+          grep -Fq "type.matches(bytes)" "$endpoint"
+          grep -Fq "/storage/v1/object/participant-photos/" "$endpoint"
+          if grep -RIn "supabase.storage" src/components/vote/ProfileFields.jsx; then
+            echo "Participant photo upload must not bypass the authenticated server endpoint."
+            exit 1
+          fi
       - name: Test legacy-compatible auth cryptography
         run: npm run test:auth
       - name: Run production build
