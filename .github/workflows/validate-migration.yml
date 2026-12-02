@@ -3,8 +3,10 @@ name: Validate migration branch
 on:
   pull_request:
     branches: [main]
-  push:
-    branches: [migration/base44-to-cloudflare-supabase]
+
+concurrency:
+  group: migration-validation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
