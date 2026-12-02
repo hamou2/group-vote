@@ -127,6 +127,7 @@ jobs:
           polls="functions/api/admin-polls.js"
           grep -Fq "scopedRecent=recent.filter(r=>visible.some(p=>p.id===r.poll_id))" "$data"
           grep -Fq "(!x.group||x.group===g)" "$data"
+          grep -Fq "select:'id,group,deleted_at'" "$data"
           grep -Fq "(!p.group||p.group===group)" "$polls"
           grep -Fq "if(p.group&&p.group!==group)return json({error:'غير مصرح.'},403);" "$polls"
           grep -Fq "expired=people.filter(p=>(!p.group||p.group===g)" "$data"
