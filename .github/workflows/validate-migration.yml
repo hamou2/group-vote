@@ -34,5 +34,7 @@ jobs:
             echo "Service-role credential/reference found in browser source."
             exit 1
           fi
+      - name: Test legacy-compatible auth cryptography
+        run: npm run test:auth
       - name: Run production build
         run: npm run build
