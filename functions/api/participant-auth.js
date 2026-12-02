@@ -81,6 +81,50 @@ async function writeRows(env, table, method, query, payload) {
   return response.status === 204 ? [] : asArray(await response.json());
 }
 
+
+const GROUPS = ['1A','1B','1C','2A','2B','2C','3A','3B','3C','4A','4B','4C'];
+async function authenticatedParticipant(env, token) {
+  if (typeof token !== 'string' || token.length < 20) return null;
+  const hash = await sha256Hex(token);
+  const sq = new URLSearchParams({select:'id,participant_id,expires_at_ms',token_hash:`eq.${hash}`,limit:'1'});
+  const session = (await readRows(env,'participant_sessions',sq.toString()))[0];
+  if (!session || !(Number(session.expires_at_ms)>Date.now())) return null;
+  const pq = new URLSearchParams({select:'*',id:`eq.${session.participant_id}`,deleted_at:'is.null',limit:'1'});
+  return (await readRows(env,'participants',pq.toString()))[0] || null;
+}
+async function updateProfile(env, body) {
+  const p=await authenticatedParticipant(env,body.token);
+  if(!p)return {body:{error:'انتهت الجلسة، سجّل بياناتك من جديد.'},status:401};
+  const n=cleanName(body.full_name);
+  if(n.error)return {body:{error:n.error},status:400};
+  const gender=String(body.gender||'');
+  if(!['male','female'].includes(gender))return {body:{error:'اختر النوع أولاً.'},status:400};
+  const group=String(body.group||'').trim().toUpperCase();
+  if(!GROUPS.includes(group))return {body:{error:'اختر مجموعتك أولاً.'},status:400};
+  const photo=String(body.photo_url||'').trim();
+  if(photo && (!/^https?:\/\/[^\s]+$/i.test(photo)||photo.length>600))return {body:{error:'رابط الصورة غير صالح.'},status:400};
+  const check=new URLSearchParams({select:'id,full_name',deleted_at:'is.null',limit:'500'});
+  const people=await readRows(env,'participants',check.toString());
+  if(people.some(x=>x.id!==p.id&&String(x.full_name||'').trim().replace(/\s+/g,' ').toLowerCase()===n.name.toLowerCase()))
+    return {body:{error:'الاسم ده مستخدم في حساب تاني، اختار اسم مختلف.'},status:409};
+  const q=new URLSearchParams({id:`eq.${p.id}`});
+  const updated=(await writeRows(env,'participants','PATCH',q.toString(),{full_name:n.name,gender,group,photo_url:photo,last_seen_at:new Date().toISOString()}))[0]||p;
+  const sh=new URLSearchParams({token_hash:`eq.${await sha256Hex(body.token)}`});
+  await writeRows(env,'participant_sessions','DELETE',sh.toString(),{});
+  return {body:{participant:ownProfile(updated)},status:200};
+}
+async function deleteAccount(env, body) {
+  const p=await authenticatedParticipant(env,body.token);
+  if(!p)return {body:{error:'انتهت الجلسة، سجّل بياناتك من جديد.'},status:401};
+  const rq=new URLSearchParams({participant_id:`eq.${p.id}`});
+  const sq=new URLSearchParams({participant_id:`eq.${p.id}`});
+  await writeRows(env,'reservations','DELETE',rq.toString(),{});
+  await writeRows(env,'participant_sessions','DELETE',sq.toString(),{});
+  const pq=new URLSearchParams({id:`eq.${p.id}`});
+  await writeRows(env,'participants','DELETE',pq.toString(),{});
+  return {body:{deleted:true},status:200};
+}
+
 async function issueSession(env, participantId) {
   const token = randomToken(32);
   const expiresAt = Date.now() + SESSION_TTL_MS;
@@ -150,9 +194,7 @@ async function loginWithPassword(env, body) {
   return { body: { error: 'الاسم أو كلمة السر غير صحيحة.' }, status: 400 };
 }
 
-// This endpoint intentionally implements only password login and session restore.
-// Registration, recovery, profile changes and account deletion stay on Base44
-// until their full data-preserving Supabase equivalents and UI cutover are ready.
+// Password login, session restore, profile updates and account deletion run on Supabase.
 export async function onRequestPost({ request, env }) {
   try {
     const body = await request.json().catch(() => ({}));
@@ -162,6 +204,12 @@ export async function onRequestPost({ request, env }) {
     }
     if (body.action === 'restore') {
       return json(await restore(env, body.token));
+    }
+    if (body.action === 'updateProfile') {
+      const result = await updateProfile(env, body); return json(result.body, result.status);
+    }
+    if (body.action === 'deleteAccount') {
+      const result = await deleteAccount(env, body); return json(result.body, result.status);
     }
     return json({ error: 'هذا الإجراء لم يُنقل بعد.' }, 501);
   } catch (error) {
