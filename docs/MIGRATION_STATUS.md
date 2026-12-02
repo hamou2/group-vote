@@ -33,3 +33,4 @@
 
 ## Cloudflare Pages reservation endpoint configuration\nSet these as Cloudflare Pages server-side variables/secrets (not as \`VITE_\` variables): \`SUPABASE_URL\` and \`SUPABASE_SERVICE_ROLE_KEY\`. The service-role key must never be sent to the browser.\n\n## Deployment gate
 Do not switch production traffic or delete Base44 data until all listed workflows are migrated, the app builds without Base44 dependencies, and participant/admin/roster workflows pass end-to-end tests.
+\n## Deployment smoke check\nAfter deploying this branch to a Cloudflare Pages preview, open \`/api/health\`. A successful response is \`{ ok: true, code: \\\"connected\\\" }\`. The endpoint reveals no credentials or database records.\n
