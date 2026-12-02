@@ -1,6 +1,5 @@
 import React, { useRef, useState } from 'react';
 import { Camera, Loader2, Lock, Trash2, UserRound } from 'lucide-react';
-import { supabase } from '@/lib/supabase';
 import ParticipantAvatar from '@/components/ParticipantAvatar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -8,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { GROUPS } from '@/lib/groups';
 import useClosedGroups from '@/hooks/useClosedGroups';
 import { cn } from '@/lib/utils';
+import { uploadParticipantPhoto } from '@/lib/api';
 
 const GENDERS = [
   { value: 'male', label: 'ذكر' },
@@ -49,16 +49,9 @@ export default function ProfileFields({
     }
     setUploading(true);
     try {
-      if (!supabase) throw new Error('خدمة الصور غير مُعدة حاليًا.');
-      const extension = file.type === 'image/jpeg' ? 'jpg' : file.type.split('/')[1].replace(/[^a-z0-9]/gi, '').toLowerCase();
-      const objectPath = `photos/${crypto.randomUUID()}.${extension}`;
-      const { error } = await supabase.storage
-        .from('participant-photos')
-        .upload(objectPath, file, { contentType: file.type, cacheControl: '31536000', upsert: false });
-      if (error) throw error;
-      const { data } = supabase.storage.from('participant-photos').getPublicUrl(objectPath);
-      if (data?.publicUrl) setPhotoUrl(data.publicUrl);
-      else if (onError) onError('تعذّر رفع الصورة، جرّب تاني.');
+      const result = await uploadParticipantPhoto(file);
+      if (result.photo_url) setPhotoUrl(result.photo_url);
+      else if (onError) onError(result.error || 'تعذّر رفع الصورة، جرّب تاني.');
     } catch (error) {
       if (onError) onError('تعذّر رفع الصورة، جرّب تاني.');
     } finally {
