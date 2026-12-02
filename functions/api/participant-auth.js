@@ -186,10 +186,15 @@ async function recoverAccount(env, body) {
   const pq=new URLSearchParams({select:'*',id:`eq.${session.participant_id}`,deleted_at:'is.null',limit:'1'});
   const participant=(await readRows(env,'participants',pq.toString()))[0];
   if(!participant)return {body:{error:'كود الاستعادة غير صحيح.'},status:400};
-  const token=await issueSession(env,participant.id);
+  // Recovery codes are single-use: rotate immediately after successful recovery.
+  const nextRecoveryCode = randomRecoveryCode();
+  const token=await issueSession(env,participant.id,nextRecoveryCode);
   const update=new URLSearchParams({id:`eq.${participant.id}`});
-  await writeRows(env,'participants','PATCH',update.toString(),{last_seen_at:new Date().toISOString()});
-  return {body:{token,participant:ownProfile(participant)},status:200};
+  const updated=(await writeRows(env,'participants','PATCH',update.toString(),{
+    last_seen_at:new Date().toISOString(),
+    recovery_code:nextRecoveryCode,
+  }))[0] || {...participant,recovery_code:nextRecoveryCode};
+  return {body:{token,participant:ownProfile(updated)},status:200};
 }
 async function rotateRecovery(env, body) {
   const participant=await authenticatedParticipant(env,body.token);
@@ -206,15 +211,17 @@ async function rotateRecovery(env, body) {
   return {body:{recovery_code:code},status:200};
 }
 
-async function issueSession(env, participantId) {
+async function issueSession(env, participantId, recoveryCode = '') {
   const token = randomToken(32);
   const expiresAt = Date.now() + SESSION_TTL_MS;
-  await writeRows(env, 'participant_sessions', 'POST', '', {
+  const session = {
     id: crypto.randomUUID(),
     participant_id: participantId,
     token_hash: await sha256Hex(token),
     expires_at_ms: expiresAt,
-  });
+  };
+  if (recoveryCode) session.recovery_code_hash = await sha256Hex(normalizeCode(recoveryCode));
+  await writeRows(env, 'participant_sessions', 'POST', '', session);
   return token;
 }
 
