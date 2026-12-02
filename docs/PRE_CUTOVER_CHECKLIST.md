@@ -8,7 +8,7 @@ This checklist reflects the migration branch at the current checkpoint. A succes
 - `src/hooks/usePollState.js` subscribes to Supabase Realtime changes on `poll_change_events` and falls back to periodic refresh.
 - Cloudflare Functions exist for participant auth, admin auth/data/polls, poll state, reservation, roster management, roster generation, health, and participant photo upload.
 - The participant-auth endpoint contains handlers for registration, password login, recovery-code login, recovery-code rotation, session restore, profile update, logout, and account deletion. Their live Supabase behavior and legacy-data compatibility still require staging end-to-end verification.
-- Supabase SQL migrations define the initial schema, atomic reservation RPC, poll-change events, photo bucket and upload policy lockdown, transactional recovery-code use and rotation, atomic admin lockout, participant-auth rate limiting, reservation group enforcement, and capacity-change serialization (migrations `0002`–`0012`).
+- Supabase SQL migrations define the initial schema, atomic reservation RPC, poll-change events, photo bucket and upload policy lockdown, transactional recovery-code use and rotation, atomic admin lockout, participant-auth rate limiting, reservation group enforcement, capacity-change serialization, and database-level approved-roster immutability (migrations `0002`–`0013`).
 
 ## Participant authentication — remaining work
 - Confirm the frontend registration, recovery-code login, password recovery/reset, profile update, account deletion, and recovery-code rotation all have complete Cloudflare implementations and no hidden legacy Base44 path.
@@ -39,7 +39,7 @@ This checklist reflects the migration branch at the current checkpoint. A succes
 - Admin: login, group permissions, owner-only actions, password requests, lockout, audit history, and session revocation.
 - Polls: create/edit/publish/close, visibility, group restrictions, realtime updates, and result display.
 - Reservations: create/change, admin seats, full capacity, duplicate requests, concurrent requests, exact participant/poll group matching, and atomic capacity enforcement. Migration `0011` blocks cross-group and unscoped legacy bookings; migration `0012` serializes capacity reductions/deletions with the reservation RPC and rejects capacity below existing reservations.
-- Approved roster schedules are now locked against edits to settings, people, schedule cells, and regeneration until explicitly reopened; CI checks the settings and generation guards. Rosters: create/edit/copy, settings, people, wishes, generation, validation, approval/reopen, export, delete/restore/purge.
+- Approved roster schedules are now locked at both the API and database layers: parent schedule changes, settings, people, wishes, and generation are blocked until explicitly reopened. Migration `0013` serializes child edits against approval and permits safe reopen/soft-delete/restore flows; CI checks the database triggers and API path. Rosters: create/edit/copy, settings, people, wishes, generation, validation, approval/reopen, export, delete/restore/purge.
 - Storage: authenticated upload, MIME/signature/size checks, cooldown, public read behavior, and photo cleanup.
 - Realtime: event filtering, anonymous read exposure, reconnection, and polling fallback.
 
