@@ -7,7 +7,7 @@ const json = (body, status = 200) => new Response(JSON.stringify(body), {
 });
 
 function cleanName(raw) {
-  const name = String(raw || '').trim().replace(/\\s+/g, ' ');
+  const name = String(raw || '').trim().replace(/\s+/g, ' ');
   if (!name) return { error: 'الاسم بالكامل مطلوب.' };
   if (name.length < 2) return { error: 'الاسم قصير جدًا، اكتب الاسم بالكامل.' };
   if (name.length > 80) return { error: 'الاسم طويل جدًا.' };
@@ -39,7 +39,7 @@ function ownProfile(participant) {
 }
 
 function rest(env, table, query = '') {
-  const base = String(env.SUPABASE_URL || '').replace(/\\/+$/, '');
+  const base = String(env.SUPABASE_URL || '').replace(/\/+$/, '');
   const key = String(env.SUPABASE_SERVICE_ROLE_KEY || '');
   if (!base || !key) throw new Error('Supabase server environment is incomplete.');
   return fetch(`${base}/rest/v1/${table}${query ? `?${query}` : ''}`, {
@@ -59,7 +59,7 @@ async function readRows(env, table, query) {
 }
 
 async function writeRows(env, table, method, query, payload) {
-  const base = String(env.SUPABASE_URL || '').replace(/\\/+$/, '');
+  const base = String(env.SUPABASE_URL || '').replace(/\/+$/, '');
   const key = String(env.SUPABASE_SERVICE_ROLE_KEY || '');
   if (!base || !key) throw new Error('Supabase server environment is incomplete.');
   const response = await fetch(`${base}/rest/v1/${table}${query ? `?${query}` : ''}`, {
