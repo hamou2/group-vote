@@ -7,7 +7,7 @@ This checklist reflects the migration branch at the current checkpoint. A succes
 - The frontend participant photo upload uses `POST /api/participant-photo`; the endpoint validates an application-managed participant session and the image bytes before uploading with the server-only service key.
 - `src/hooks/usePollState.js` subscribes to Supabase Realtime changes on `poll_change_events` and falls back to periodic refresh.
 - Cloudflare Functions exist for participant auth, admin auth/data/polls, poll state, reservation, roster management, roster generation, health, and participant photo upload.
-- The participant-auth endpoint currently implements password login and session restore. Do not assume that every participant lifecycle action is complete merely because the API facade routes to Cloudflare.
+- The participant-auth endpoint contains handlers for registration, password login, recovery-code login, recovery-code rotation, session restore, profile update, logout, and account deletion. Their live Supabase behavior and legacy-data compatibility still require staging end-to-end verification.
 - Supabase SQL migrations define the initial schema, atomic reservation RPC, poll-change events, photo bucket and upload policy lockdown, transactional recovery-code use and rotation, atomic admin lockout, and participant-auth rate limiting (migrations `0002`–`0010`).
 
 ## Participant authentication — remaining work
