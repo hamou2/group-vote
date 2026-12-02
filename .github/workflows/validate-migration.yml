@@ -27,13 +27,24 @@ jobs:
           migration="supabase/migrations/0003_participant_reserve_rpc.sql"
           grep -Fq "revoke all on function public.participant_reserve(text, text, text) from public, anon, authenticated;" "$migration"
           grep -Fq "grant execute on function public.participant_reserve(text, text, text) to service_role;" "$migration"
-      - name: Prevent service-role credentials in browser source
+      - name: Prevent server credentials and Base44 SDK from entering browser source
         shell: bash
         run: |
           if grep -RInE 'SUPABASE_SERVICE_ROLE_KEY|service_role' src; then
             echo "Service-role credential/reference found in browser source."
             exit 1
           fi
+          if grep -RInE 'base44Client|@base44/sdk|base44\\.(auth|entities|functions)|app-params' src; then
+            echo "Legacy Base44 platform dependency found in browser source."
+            exit 1
+          fi
+      - name: Verify Supabase Realtime event migration
+        shell: bash
+        run: |
+          migration="supabase/migrations/0004_poll_realtime_events.sql"
+          grep -Fq "create table if not exists public.poll_change_events" "$migration"
+          grep -Fq "alter publication supabase_realtime add table public.poll_change_events" "$migration"
+          grep -Fq "create trigger reservations_emit_change_event" "$migration"
       - name: Test legacy-compatible auth cryptography
         run: npm run test:auth
       - name: Run production build
