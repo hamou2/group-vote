@@ -140,6 +140,27 @@ function normalizeCode(value) {
   return String(value || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
 }
 
+async function allowParticipantAuthAttempt(env, request, action) {
+  const ip=String(request.headers.get('cf-connecting-ip')||'unknown').slice(0,80);
+  const keyHash=await sha256Hex(`${action}:${ip}`);
+  const base=String(env.SUPABASE_URL||'').replace(/\\/+$/,'');
+  const key=String(env.SUPABASE_SERVICE_ROLE_KEY||'');
+  const response=await fetch(`${base}/rest/v1/rpc/consume_participant_auth_attempt`,{
+    method:'POST',
+    headers:{apikey:key,Authorization:`Bearer ${key}`,'content-type':'application/json'},
+    body:JSON.stringify({
+      p_key_hash:keyHash,
+      p_now_ms:Date.now(),
+      p_window_ms:900000,
+      p_max_attempts:action==='recover'?8:action==='register'?10:25,
+    }),
+    signal:AbortSignal.timeout(8000),
+  });
+  if(!response.ok)throw new Error(`Participant auth rate-limit RPC failed: ${response.status}`);
+  const result=await response.json();
+  return result?.allowed===true;
+}
+
 async function registerParticipant(env, body) {
   const name=cleanName(body.full_name);
   if(name.error)return {body:{error:name.error},status:400};
@@ -308,6 +329,10 @@ async function loginWithPassword(env, body) {
 export async function onRequestPost({ request, env }) {
   try {
     const body = await request.json().catch(() => ({}));
+    if (['register','recover','loginWithPassword'].includes(body.action)) {
+      const allowed=await allowParticipantAuthAttempt(env,request,body.action);
+      if(!allowed)return json({error:'محاولات كتير في وقت قصير. استنى شوية وجرب تاني.'},429);
+    }
     if (body.action === 'register') { const result=await registerParticipant(env,body); return json(result.body,result.status); }
     if (body.action === 'recover') { const result=await recoverAccount(env,body); return json(result.body,result.status); }
     if (body.action === 'rotateRecovery') { const result=await rotateRecovery(env,body); return json(result.body,result.status); }
