@@ -17,7 +17,7 @@
 ## Present in the migration branch
 - Cloudflare Pages configuration and API endpoints for health, participant authentication, admin authentication/data/polls, poll state, reservation, roster management, and roster generation.
 - Supabase browser client bootstrap and server-side access through Cloudflare environment bindings.
-- SQL baseline schema, participant reservation RPC, poll-change event table/triggers, participant photo storage bucket configuration, transactional auth functions, reservation group-scope trigger (`0011`), serialized capacity/deletion guard (`0012`), and approved-roster parent/child guards (`0013`).
+- SQL baseline schema, participant reservation RPC, poll-change event table/triggers, participant photo storage bucket configuration, transactional auth functions, reservation group-scope trigger (`0011`), serialized capacity/deletion guard (`0012`), approved-roster parent/child guards (`0013`), and Base44 export metadata columns (`0014`).
 - Frontend API facade routes the migrated workflows to `/api/*`.
 - `package.json` no longer declares the Base44 SDK or Vite plugin; Vite config uses the React plugin and local source alias.
 
