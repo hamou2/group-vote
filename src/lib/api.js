@@ -83,7 +83,7 @@ async function callCloudflare(path, payload) {
 
 export const api = {
   pollState: (params) =>
-    invoke('getPollState', { ...(params || {}), participant_token: readParticipantToken() }),
+    callCloudflare('/api/poll-state', { ...(params || {}), participant_token: readParticipantToken(), admin_token: getAdminToken() }),
   participant: (action, payload) =>
     ['restore', 'loginWithPassword', 'updateProfile', 'deleteAccount', 'recover', 'rotateRecovery', 'register'].includes(action)
       ? callCloudflare('/api/participant-auth', { ...(payload || {}), action })
