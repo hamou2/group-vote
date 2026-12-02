@@ -6,7 +6,7 @@ const config=e=>{const url=String(e.SUPABASE_URL||'').replace(/\/+$/,''),key=Str
 async function db(e,t,m='GET',query='',body){const{url,key}=config(e);const r=await fetch(`${url}/rest/v1/${t}${query?`?${query}`:''}`,{method:m,headers:{apikey:key,Authorization:`Bearer ${key}`,'content-type':'application/json',Prefer:'return=representation'},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(9000)});if(!r.ok){console.error('admin-data',t,r.status,(await r.text()).slice(0,200));throw Error('Database request failed: '+t);}if(r.status===204)return[];const s=await r.text();return s?JSON.parse(s):[];}
 const rows=(e,t,p)=>db(e,t,'GET',p);
 async function adminFor(e,token){if(typeof token!=='string'||token.length<20)return null;const h=await sha256Hex(token),s=(await rows(e,'admin_sessions',q({select:'admin_id,expires_at_ms',token_hash:`eq.${h}`,limit:'1'})))[0];if(!s||Number(s.expires_at_ms)<=Date.now())return null;return(await rows(e,'admin_users',q({select:'*',id:`eq.${s.admin_id}`,limit:'1'})))[0]||null;}
-const groupOf=a=>String(a.group||'3B');
+const groupOf=a=>String(a.group||'');
 const pollVisible=(p,a,g)=>p.group?p.group===g:(g==='3B'||p.admin_id===a.id);
 const participantVisible=(p,g)=>p.group?p.group===g:g==='3B';
 async function audit(e,a,action,id,details=''){await db(e,'admin_audit_logs','POST','',{id:crypto.randomUUID(),admin_id:a.id,admin_username:a.username,action,record_ref:id,details,at_iso:new Date().toISOString()});}
