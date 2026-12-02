@@ -137,6 +137,7 @@ jobs:
           fi
           grep -Fq "participantVisible=(p,g)=>p.group?p.group===g:g==='3B'" "$data"
           grep -Fq "select:'id,group,deleted_at'" "$data"
+          grep -Fq "select:'id,full_name,gender,photo_url,group'" "$data"
           grep -Fq "const canManagePoll=(poll,admin,group)=>poll.group?poll.group===group:(group==='3B'||poll.admin_id===admin.id);" "$polls"
           grep -Fq "if(!canManagePoll(p,admin,group))return json({error:'غير مصرح.'},403);" "$polls"
           grep -Fq "expired=people.filter(p=>(p.group===g||(!p.group&&g==='3B'))" "$data"
