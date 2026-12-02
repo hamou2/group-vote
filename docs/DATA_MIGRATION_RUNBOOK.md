@@ -42,7 +42,7 @@ Import parent records before dependent records. Use the same original IDs and pr
 11. `roster_people`
 12. `roster_wishes`
 
-For every entity, map source fields explicitly to target columns. Do not assume similarly named fields have identical meaning or units. In particular verify timestamps, millisecond expiry fields, group labels, reservation ordering, admin-seat flags, soft-deletion fields, and roster JSON structures.
+For every entity, map source fields explicitly to target columns. Do not assume similarly named fields have identical meaning or units. In particular verify timestamps, millisecond expiry fields, group labels, reservation ordering, admin-seat flags, soft-deletion fields, and roster JSON structures and approved/deleted schedule state.
 
 ## Sensitive authentication fields
 
@@ -62,7 +62,7 @@ The import is not accepted until:
 - All orphan checks return zero.
 - Duplicate admin usernames and duplicate participant reservations are explained and resolved before relying on unique indexes.
 - Reservation counts do not exceed department capacities, including admin seats.
-- Every participant, poll, admin, and roster schedule has the expected group scope.
+- Every participant, poll, admin, and roster schedule has the expected group scope; approved rosters remain immutable and deleted rosters retain their restore state.
 - Soft-deleted participants remain soft-deleted and their retention window is preserved.
 - A sample from every entity is checked against the source, including edge cases and null/legacy fields.
 
