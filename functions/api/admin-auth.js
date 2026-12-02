@@ -90,9 +90,12 @@ async function getAdmin(env, token) {
     await write(env, 'admin_sessions', 'DELETE', params({ id: `eq.${session.id}` }));
     return null;
   }
-  return (await rows(env, 'admin_users', params({
+  const admin = (await rows(env, 'admin_users', params({
     select: '*', id: `eq.${session.admin_id}`, limit: '1',
   })))[0] || null;
+  // Legacy admins without an explicit group must be assigned during migration;
+  // never silently promote an unscoped account to the owner group.
+  return admin && GROUPS.includes(String(admin.group || '')) ? admin : null;
 }
 async function createSession(env, adminId) {
   const token = randomToken(32);
@@ -146,7 +149,11 @@ export async function onRequestPost({ request, env }) {
         }
         return json({ error: 'اسم المستخدم أو كلمة المرور غير صحيحة.' }, 401);
       }
-      const adminGroup = String(admin.group || OWNER_GROUP);
+      const adminGroup = String(admin.group || '');
+      if (!GROUPS.includes(adminGroup)) {
+        await logLogin(env, admin, group, info, false, 'حساب المسؤول غير مرتبط بمجموعة');
+        return json({ error: 'حساب المسؤول غير مرتبط بمجموعة. يلزم تعيين مجموعته قبل تسجيل الدخول.' }, 403);
+      }
       if (adminGroup !== group) {
         await logLogin(env, admin, group, info, false, `محاولة دخول لمجموعة ${group}`);
         await audit(env, admin, 'login_failed', `محاولة دخول لمجموعة ${group}`);
@@ -162,7 +169,7 @@ export async function onRequestPost({ request, env }) {
     }
     if (action === 'me') {
       const admin = await getAdmin(env, body.token);
-      return json({ admin: admin ? { username: admin.username, group: admin.group || OWNER_GROUP,
+      return json({ admin: admin ? { username: admin.username, group: admin.group || '',
         must_change_password: admin.must_change_password === true } : null });
     }
     if (action === 'logout') {
@@ -180,12 +187,12 @@ export async function onRequestPost({ request, env }) {
       const admin = await getAdmin(env, body.token);
       if (!admin) return json({ error: 'انتهت الجلسة، سجّل دخول من جديد.' }, 401);
       const history = await rows(env, 'admin_password_requests', params({ select: '*', admin_id: `eq.${admin.id}`, order: 'requested_at.desc', limit: '5' }));
-      return json({ is_owner: String(admin.group || OWNER_GROUP) === OWNER_GROUP, username: admin.username || '', requests: history.map(x => ({ id:x.id,status:x.status,new_username:x.new_username||'',password_change:x.password_change===true,requested_at:x.requested_at||'',decided_at:x.decided_at||'',decided_by:x.decided_by||'' })) });
+      return json({ is_owner: admin.group === OWNER_GROUP, username: admin.username || '', requests: history.map(x => ({ id:x.id,status:x.status,new_username:x.new_username||'',password_change:x.password_change===true,requested_at:x.requested_at||'',decided_at:x.decided_at||'',decided_by:x.decided_by||'' })) });
     }
     if (action === 'passwordRequest') {
       const admin = await getAdmin(env, body.token);
       if (!admin) return json({ error: 'انتهت الجلسة، سجّل دخول من جديد.' }, 401);
-      if (String(admin.group || OWNER_GROUP) === OWNER_GROUP) return json({ error: 'حساب مسؤول 3B مش بيغيّر كلمة السر من هنا.' }, 400);
+      if (admin.group === OWNER_GROUP) return json({ error: 'حساب مسؤول 3B مش بيغيّر كلمة السر من هنا.' }, 400);
       const current=String(body.current_password||''), next=String(body.new_password||''), wanted=String(body.new_username||'').trim();
       if (!await verifyPassword(current,admin.salt,admin.password_hash)) return json({error:'كلمة المرور الحالية غير صحيحة.'},400);
       const usernameChanged=!!wanted&&wanted!==admin.username,passwordChanged=!!next;
@@ -199,14 +206,14 @@ export async function onRequestPost({ request, env }) {
       const pending=(await rows(env,'admin_password_requests',params({select:'id',admin_id:`eq.${admin.id}`,status:'eq.pending',limit:'1'})))[0];
       if(pending)return json({error:'عندك طلب مستني موافقة مسؤول 3B بالفعل.'},409);
       const hashed=passwordChanged?await hashPassword(next):{salt:'',hash:''},at=new Date().toISOString();
-      await db(env,'admin_password_requests','POST','',{id:crypto.randomUUID(),admin_id:admin.id,admin_username:admin.username,group:admin.group||OWNER_GROUP,status:'pending',new_username:usernameChanged?wanted:'',password_change:passwordChanged,password_hash:hashed.hash,salt:hashed.salt,requested_at:at,decided_at:'',decided_by:''});
+      await db(env,'admin_password_requests','POST','',{id:crypto.randomUUID(),admin_id:admin.id,admin_username:admin.username,group:admin.group||'',status:'pending',new_username:usernameChanged?wanted:'',password_change:passwordChanged,password_hash:hashed.hash,salt:hashed.salt,requested_at:at,decided_at:'',decided_by:''});
       await audit(env,admin,'password_change_requested',admin.id,'طلب تغيير بيانات الدخول');
       return json({requested:true,requested_at:at});
     }
     if (action === 'passwordRequests') {
       const admin=await getAdmin(env,body.token);
       if(!admin)return json({error:'انتهت الجلسة، سجّل دخول من جديد.'},401);
-      if(String(admin.group||OWNER_GROUP)!==OWNER_GROUP)return json({error:'الموافقة على طلبات بيانات الدخول لمسؤول 3B فقط.'},403);
+      if(admin.group!==OWNER_GROUP)return json({error:'الموافقة على طلبات بيانات الدخول لمسؤول 3B فقط.'},403);
       const all=await rows(env,'admin_password_requests',params({select:'*',order:'requested_at.desc',limit:'100'}));
       const map=x=>({id:x.id,username:x.admin_username||'',group:x.group||'',new_username:x.new_username||'',password_change:x.password_change===true,status:x.status,requested_at:x.requested_at||'',decided_at:x.decided_at||'',decided_by:x.decided_by||''});
       return json({pending:all.filter(x=>x.status==='pending').map(map),decided:all.filter(x=>x.status!=='pending').slice(0,20).map(map)});
@@ -240,7 +247,7 @@ export async function onRequestPost({ request, env }) {
       if(!admin)return json({error:'انتهت الجلسة، سجّل دخول من جديد.'},401);
       const logs=await rows(env,'admin_login_logs',params({select:'*',admin_id:`eq.${admin.id}`,order:'at_iso.desc',limit:'200'}));
       const last=logs.find(x=>x.success===true)||null;
-      return json({admins:[{id:admin.id,username:admin.username||'',group:admin.group||OWNER_GROUP,last_login_at:last?.at_iso||'',last_device:last?.device||'',last_location:last?.location||''}],entries:logs.slice(0,60).map(x=>({id:x.id,username:x.admin_username||'',group:x.group||'',success:x.success===true,at_iso:x.at_iso||'',device:x.device||'',location:x.location||'',note:x.note||''}))});
+      return json({admins:[{id:admin.id,username:admin.username||'',group:admin.group||'',last_login_at:last?.at_iso||'',last_device:last?.device||'',last_location:last?.location||''}],entries:logs.slice(0,60).map(x=>({id:x.id,username:x.admin_username||'',group:x.group||'',success:x.success===true,at_iso:x.at_iso||'',device:x.device||'',location:x.location||'',note:x.note||''}))});
     }
     return json({ error: 'طلب غير معروف.' }, 400);
   } catch (error) {
