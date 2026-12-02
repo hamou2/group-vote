@@ -8,7 +8,7 @@ This checklist reflects the migration branch at the current checkpoint. A succes
 - `src/hooks/usePollState.js` subscribes to Supabase Realtime changes on `poll_change_events` and falls back to periodic refresh.
 - Cloudflare Functions exist for participant auth, admin auth/data/polls, poll state, reservation, roster management, roster generation, health, and participant photo upload.
 - The participant-auth endpoint currently implements password login and session restore. Do not assume that every participant lifecycle action is complete merely because the API facade routes to Cloudflare.
-- Supabase SQL migrations define the initial schema, atomic reservation RPC, poll-change events, photo bucket, photo upload policy lockdown, and participant photo upload cooldown.
+- Supabase SQL migrations define the initial schema, atomic reservation RPC, poll-change events, photo bucket and upload policy lockdown, transactional recovery-code use and rotation, atomic admin lockout, and participant-auth rate limiting (migrations `0002`–`0010`).
 
 ## Participant authentication — remaining work
 - Confirm the frontend registration, recovery-code login, password recovery/reset, profile update, account deletion, and recovery-code rotation all have complete Cloudflare implementations and no hidden legacy Base44 path.
@@ -18,7 +18,7 @@ This checklist reflects the migration branch at the current checkpoint. A succes
 - Recovery-code rotation for an already signed-in participant now updates the participant's displayed code and session hash through the transactional RPC in migration `0009_participant_rotate_recovery_rpc.sql`; this prevents partial updates from invalidating the code. CI checks the API and migration wiring.
 - Admin login lockout attempts are updated atomically through migration `0008_atomic_admin_login_lockout.sql`; CI checks that the API calls the RPC instead of using a read-modify-write counter.
 - Test session creation, restore, logout, profile update, account deletion, expiry, revocation, recovery-code replay rejection, and concurrent requests against a staging Supabase project.
-- Apply rate limits to login and recovery endpoints and return generic authentication errors.
+- Participant registration, password login, and recovery now consume server-side per-IP/per-action rate limits through migration `0010_participant_auth_rate_limit.sql`; requests over the configured limits receive HTTP 429. CI checks the RPC and endpoint wiring. Validate thresholds against real traffic in staging.
 - Keep service-role credentials server-only.
 
 ## Admin authentication and authorization — remaining work
