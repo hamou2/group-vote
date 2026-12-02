@@ -70,7 +70,7 @@ Additional migrations for recovery rotation / participant auth rate limiting wer
 5. Give the user one concise next action only when a real external setup step is required.
 
 ## آخر مراجعة فعلية — 2026-12-02
-- آخر commit معروف على فرع النقل بعد إصلاحات المراجعة: `bf70d8d18a3ed0f0bca078a1ffbae966a0db42ba` (تحقق من رأس الفرع قبل الاعتماد عليه).
+- آخر commit للكود/CI قبل تحديثات التوثيق: `bf70d8d18a3ed0f0bca078a1ffbae966a0db42ba`؛ أُضيفت بعده تحديثات توثيق فقط، لذا افحص رأس الفرع الحالي قبل الاعتماد على أي SHA.
 - إصلاح منع ترقية الأدمن غير المرتبط بمجموعة تلقائيًا إلى 3B في `functions/api/admin-auth.js` و`functions/api/admin-polls.js` و`functions/api/poll-state.js`.
 - إصلاح تصفية حجوزات المشاركين في تفاصيل التصويت ولوحة الحالة حسب مجموعة التصويت/الأدمن، مع إبقاء مقاعد الأدمن، والسماح بالسجلات القديمة غير المرتبطة بمجموعة في نطاق 3B فقط.
 - أضيفت تأكيدات CI لهذه الحدود الأمنية، وتم نقل خطوة `npm audit` إلى نهاية الـworkflow حتى لا تمنع اختبارات المصادقة والبناء من التنفيذ.
