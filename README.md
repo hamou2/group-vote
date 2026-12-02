@@ -1,67 +1,55 @@
-# Base44 Project
+# Groups Vote — Cloudflare Pages + Supabase migration
 
-Use this repository to run and edit the app locally, then publish changes back through Base44.
+This branch contains the migration work from Base44 to Cloudflare Pages and Supabase.
 
-Any change pushed to the repo will also be reflected in the Base44 Builder.
+> **Migration checkpoint, not production cutover.** The repository default branch is still `main`. The migration is on `migration/base44-to-cloudflare-supabase` and tracked in [Pull Request #1](https://github.com/hamou2/group-vote/pull/1). Do not merge or switch production traffic until the release gates in [docs/MIGRATION_STATUS.md](docs/MIGRATION_STATUS.md) pass.
 
-## Prerequisites
+## Stack
+- Frontend hosting: Cloudflare Pages
+- Server endpoints: Cloudflare Pages Functions in `functions/api/`
+- Database, RPC, Realtime events and Storage: Supabase
+- Source control and CI: GitHub
 
-1. Clone the repository using the project's Git URL.
-2. Navigate to the project directory.
-3. Install dependencies: `npm install`.
-4. Install the Base44 CLI: `npm install -g base44@latest`.
-5. Install [Deno](https://docs.deno.com/runtime/getting_started/installation/) — the local Base44 backend runs on it.
-
-Run `base44 --help` (or see the [CLI reference](https://docs.base44.com/developers/references/cli/commands/introduction)) for the full command surface.
-
-## Run Locally
-
-Three commands, from the project root:
+## Local development
+Requirements: Node.js 22+ and npm.
 
 ```bash
-base44 login   # one-time per machine
-base44 link    # one-time per clone
-base44 dev     # local backend + frontend together
+npm install
+cp .env.example .env.local
+npm run dev
 ```
 
-Open the frontend URL that `base44 dev` prints (typically `http://localhost:5173`).
+Set the public browser variables in `.env.local`:
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_ANON_KEY`
 
-Notes:
+Never place `SUPABASE_SERVICE_ROLE_KEY` in a `VITE_*` variable or browser code.
 
-- **Every fresh clone needs `base44 link`.** It writes `base44/.app.jsonc` (the app-id pointer), which is deliberately gitignored. Your app id is in the Builder URL (`app.base44.com/apps/<id>/...`); `base44 link --help` shows the non-interactive flags.
-- **`base44 dev` runs the frontend for you** (via `site.serveCommand` in this repo's `base44/config.jsonc`) — never run `npm run dev` yourself: alone it serves a UI with no backend behind it (`[base44] Proxy not enabled`, every `/api` call fails), and alongside `base44 dev` the second Vite silently takes the next port and you end up looking at the wrong one.
-- **The app must be published at least once for the UI to load under `base44 dev`.** The frontend boots by fetching app settings from the hosted app; before the first publish that fails and every page redirects to login. The local API works regardless.
-- Entities, functions, and auth run locally — entity data is **in-memory only**, wiped when `base44 dev` restarts. Everything else (Core integrations, OAuth login) is forwarded to your deployed app. Full breakdown: [Local development overview](https://docs.base44.com/developers/backend/overview/local-dev/local-development-overview).
+## Cloudflare Pages configuration
+- Build command: `npm run build`
+- Build output directory: `dist`
+- Functions directory: `functions/`
+- Compatibility date: see `wrangler.toml`
 
-## Frontend Only, Hosted Backend
+Configure these as server-side Cloudflare Pages variables/secrets:
+- `SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY`
 
-To work on just the frontend against your app's live hosted backend:
+Configure these as build-time public variables:
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_ANON_KEY`
 
-```bash
-base44 dev --remote
-```
+## Supabase migrations
+SQL files are in `supabase/migrations/`. Review them against the target Supabase project and apply them in order. Do not assume that a green frontend build means the live database has been migrated.
 
-⚠️ In this mode writes go to your app's **production data** — plain `base44 dev` keeps everything local.
+## Validation
+GitHub Actions runs dependency installation, migration/security assertions, auth crypto tests and a production build on pushes to the migration branch and PRs targeting `main`.
 
-## Publish Your Changes
+A successful workflow is necessary but not sufficient. Follow [docs/MIGRATION_STATUS.md](docs/MIGRATION_STATUS.md) for the remaining live Supabase, data reconciliation, authorization and end-to-end checks.
 
-After pushing your changes to git, open the Base44 dashboard and publish the app:
-
-```bash
-base44 dashboard open
-```
-
-This repo syncs to Base44 through git, so publish from the dashboard rather than `base44 deploy` — a CLI deploy ships your local tree directly, bypassing the sync, and the deployed state silently diverges from the repo.
-
-## Docs & Support
-
-GitHub integration: [https://docs.base44.com/developers/app-code/local-development/github](https://docs.base44.com/developers/app-code/local-development/github)
-
-Local development: [https://docs.base44.com/developers/backend/overview/local-dev/local-development-overview](https://docs.base44.com/developers/backend/overview/local-dev/local-development-overview)
-
-Support: [https://app.base44.com/support](https://app.base44.com/support)
-
-
----
-
-[![Restore to base44](https://img.shields.io/badge/Restore%20to-BASE44-orange?style=for-the-badge&logo=rocket)](https://app.base44.com/apps)
+## Rollout and rollback
+1. Deploy the migration branch to Cloudflare Pages Preview.
+2. Set environment variables/secrets and apply reviewed Supabase migrations.
+3. Run the complete smoke and data reconciliation checklist.
+4. Merge PR #1 only after the checks pass.
+5. Keep Base44 and its source data available until the new production deployment has been verified and rollback is no longer needed.
