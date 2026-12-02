@@ -107,14 +107,17 @@ async function createSession(env, adminId) {
 }
 
 export async function onRequestPost({ request, env }) {
+  let diagnosticStage = 'request';
   try {
     const body = await request.json().catch(() => ({}));
     const action = body.action;
     if (action === 'status') {
+      diagnosticStage = 'status_query';
       const admins = await rows(env, 'admin_users', params({ select: 'id', limit: '1' }));
       return json({ seeded: admins.length > 0, secrets_configured: Boolean(env.ADMIN_USERNAME && env.ADMIN_INITIAL_PASSWORD) });
     }
     if (action === 'login') {
+      diagnosticStage = 'seed_admin_check';
       if (!await seedIfNeeded(env)) return json({ error: 'لم يتم إعداد بيانات المسؤول على السيرفر بعد.' }, 503);
       const username = String(body.username || '').trim();
       const password = String(body.password || '');
@@ -122,6 +125,7 @@ export async function onRequestPost({ request, env }) {
       const info = requestInfo(request);
       if (!username || !password) return json({ error: 'اسم المستخدم أو كلمة المرور غير صحيحة.' }, 401);
       if (!GROUPS.includes(group)) return json({ error: 'اختار المجموعة اللي أنت مسؤول عنها.' }, 400);
+      diagnosticStage = 'admin_lookup';
       const admin = (await rows(env, 'admin_users', params({ select: '*', username: `eq.${username}`, limit: '1' })))[0];
       if (!admin) {
         await logLogin(env, { username }, group, info, false, 'اسم مستخدم غير معروف');
@@ -133,7 +137,9 @@ export async function onRequestPost({ request, env }) {
         await logLogin(env, admin, group, info, false, 'الحساب مقفول مؤقتًا');
         return json({ error: `تم قفل الدخول مؤقتًا بعد محاولات كثيرة. جرّب بعد ${minutes} دقيقة.` }, 429);
       }
+      diagnosticStage = 'password_verify';
       if (!await verifyPassword(password, admin.salt, admin.password_hash)) {
+        diagnosticStage = 'failed_login_rpc';
         const lockResponse = await fetch(`${config(env).url}/rest/v1/rpc/record_admin_failed_login`, {
           method: 'POST',
           headers: { apikey: config(env).key, Authorization: `Bearer ${config(env).key}`, 'content-type': 'application/json' },
@@ -142,7 +148,9 @@ export async function onRequestPost({ request, env }) {
         });
         if (!lockResponse.ok) throw new Error(`Atomic admin lockout update failed: ${lockResponse.status}`);
         const lockState = await lockResponse.json();
+        diagnosticStage = 'failed_login_log';
         await logLogin(env, admin, group, info, false, 'كلمة مرور غير صحيحة');
+        diagnosticStage = 'failed_login_audit';
         await audit(env, admin, 'login_failed', 'محاولة دخول فاشلة');
         if (Number(lockState?.locked_until_ms) > Date.now()) {
           return json({ error: 'تم قفل الدخول مؤقتًا بعد محاولات كثيرة. جرّب بعد 15 دقيقة.' }, 429);
@@ -159,11 +167,15 @@ export async function onRequestPost({ request, env }) {
         await audit(env, admin, 'login_failed', `محاولة دخول لمجموعة ${group}`);
         return json({ error: 'الحساب ده مش مسؤول المجموعة دي. اتأكد من اختيار مجموعتك الصح.' }, 401);
       }
+      diagnosticStage = 'reset_failed_attempts';
       await write(env, 'admin_users', 'PATCH', params({ id: `eq.${admin.id}` }), {
         failed_attempts: 0, locked_until_ms: 0,
       });
+      diagnosticStage = 'create_session';
       const token = await createSession(env, admin.id);
+      diagnosticStage = 'success_login_log';
       await logLogin(env, admin, group, info, true, `تسجيل دخول ناجح — ${group}`);
+      diagnosticStage = 'success_login_audit';
       await audit(env, admin, 'login', `تسجيل دخول ناجح — ${group}`);
       return json({ token, username: admin.username, group, must_change_password: admin.must_change_password === true });
     }
@@ -251,7 +263,7 @@ export async function onRequestPost({ request, env }) {
     }
     return json({ error: 'طلب غير معروف.' }, 400);
   } catch (error) {
-    console.error('Admin auth endpoint failed', error);
-    return json({ error: 'خدمة حسابات الأدمن غير متاحة حاليًا.' }, 503);
+    console.error('Admin auth endpoint failed', { stage: diagnosticStage, name: error?.name || 'Error', message: String(error?.message || error).slice(0, 300) });
+    return json({ error: `خدمة حسابات الأدمن غير متاحة حاليًا. (AUTH_${diagnosticStage.toUpperCase()})`, diagnostic_code: `AUTH_${diagnosticStage.toUpperCase()}` }, 503);
   }
 }
