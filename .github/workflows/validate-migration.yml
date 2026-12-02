@@ -21,5 +21,18 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
+      - name: Verify Supabase reservation RPC permissions
+        shell: bash
+        run: |
+          migration="supabase/migrations/0003_participant_reserve_rpc.sql"
+          grep -Fq "revoke all on function public.participant_reserve(text, text, text) from public, anon, authenticated;" "$migration"
+          grep -Fq "grant execute on function public.participant_reserve(text, text, text) to service_role;" "$migration"
+      - name: Prevent service-role credentials in browser source
+        shell: bash
+        run: |
+          if grep -RInE 'SUPABASE_SERVICE_ROLE_KEY|service_role' src; then
+            echo "Service-role credential/reference found in browser source."
+            exit 1
+          fi
       - name: Run production build
         run: npm run build
