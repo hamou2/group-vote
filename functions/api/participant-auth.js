@@ -180,9 +180,9 @@ async function recoverAccount(env, body) {
   const code=normalizeCode(body.recovery_code);
   if(code.length<6)return {body:{error:'كود الاستعادة غير صحيح.'},status:400};
   const hash=await sha256Hex(code);
-  const q=new URLSearchParams({select:'id,participant_id',recovery_code_hash:`eq.${hash}`,limit:'1'});
+  const q=new URLSearchParams({select:'id,participant_id,expires_at_ms',recovery_code_hash:`eq.${hash}`,limit:'1'});
   const session=(await readRows(env,'participant_sessions',q.toString()))[0];
-  if(!session)return {body:{error:'كود الاستعادة غير صحيح.'},status:400};
+  if(!session || !(Number(session.expires_at_ms)>Date.now()))return {body:{error:'كود الاستعادة غير صحيح أو انتهت صلاحيته.'},status:400};
   const pq=new URLSearchParams({select:'*',id:`eq.${session.participant_id}`,deleted_at:'is.null',limit:'1'});
   const participant=(await readRows(env,'participants',pq.toString()))[0];
   if(!participant)return {body:{error:'كود الاستعادة غير صحيح.'},status:400};
