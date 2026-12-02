@@ -40,6 +40,19 @@ async function callCloudflare(path, payload) {
   }
 }
 
+export async function uploadParticipantPhoto(file) {
+  const form = new FormData();
+  form.append('file', file);
+  form.append('token', readParticipantToken());
+  try {
+    const response = await fetch('/api/participant-photo', { method: 'POST', body: form });
+    const data = await response.json().catch(() => ({}));
+    return { ...data, http_status: response.status };
+  } catch (error) {
+    return { error: 'الاتصال بخدمة الصور غير متاح حاليًا.', http_status: 503 };
+  }
+}
+
 export const api = {
   pollState: (params) =>
     callCloudflare('/api/poll-state', { ...(params || {}), participant_token: readParticipantToken(), admin_token: getAdminToken() }),
