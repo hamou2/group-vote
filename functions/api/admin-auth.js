@@ -131,13 +131,19 @@ export async function onRequestPost({ request, env }) {
         return json({ error: `تم قفل الدخول مؤقتًا بعد محاولات كثيرة. جرّب بعد ${minutes} دقيقة.` }, 429);
       }
       if (!await verifyPassword(password, admin.salt, admin.password_hash)) {
-        const failed = (Number(admin.failed_attempts) || 0) + 1;
-        const lock = failed >= MAX_FAILED_ATTEMPTS ? Date.now() + LOCK_WINDOW_MS : 0;
-        await write(env, 'admin_users', 'PATCH', params({ id: `eq.${admin.id}` }), {
-          failed_attempts: lock ? 0 : failed, locked_until_ms: lock,
+        const lockResponse = await fetch(`${config(env).url}/rest/v1/rpc/record_admin_failed_login`, {
+          method: 'POST',
+          headers: { apikey: config(env).key, Authorization: `Bearer ${config(env).key}`, 'content-type': 'application/json' },
+          body: JSON.stringify({ p_admin_id: admin.id, p_now_ms: Date.now(), p_max_attempts: MAX_FAILED_ATTEMPTS, p_lock_window_ms: LOCK_WINDOW_MS }),
+          signal: AbortSignal.timeout(8000),
         });
+        if (!lockResponse.ok) throw new Error(`Atomic admin lockout update failed: ${lockResponse.status}`);
+        const lockState = await lockResponse.json();
         await logLogin(env, admin, group, info, false, 'كلمة مرور غير صحيحة');
         await audit(env, admin, 'login_failed', 'محاولة دخول فاشلة');
+        if (Number(lockState?.locked_until_ms) > Date.now()) {
+          return json({ error: 'تم قفل الدخول مؤقتًا بعد محاولات كثيرة. جرّب بعد 15 دقيقة.' }, 429);
+        }
         return json({ error: 'اسم المستخدم أو كلمة المرور غير صحيحة.' }, 401);
       }
       const adminGroup = String(admin.group || OWNER_GROUP);
