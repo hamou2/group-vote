@@ -39,8 +39,8 @@ export default function ProfileFields({
     const file = event.target.files && event.target.files[0];
     if (!file) return;
     if (onError) onError('');
-    if (!file.type.startsWith('image/')) {
-      if (onError) onError('الملف لازم يكون صورة (JPG أو PNG أو WEBP).');
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      if (onError) onError('الصورة لازم تكون JPG أو PNG أو WEBP.');
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
