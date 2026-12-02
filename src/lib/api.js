@@ -71,7 +71,23 @@ export const api = {
   pollState: (params) =>
     invoke('getPollState', { ...(params || {}), participant_token: readParticipantToken() }),
   participant: (action, payload) => invoke('participantAuth', { ...(payload || {}), action }),
-  reserve: (payload) => invoke('participantReserve', payload || {}),
+  reserve: async (payload) => {
+    try {
+      const response = await fetch('/api/reserve', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload || {}),
+      });
+      const data = await response.json().catch(() => ({}));
+      return { ...data, http_status: response.status };
+    } catch (error) {
+      return {
+        ok: false,
+        code: 'unavailable',
+        message: 'الاتصال بخدمة الحجز غير متاح حاليًا.',
+      };
+    }
+  },
   adminAuth: (action, payload) =>
     invoke('adminAuth', { ...(payload || {}), action, token: getAdminToken() }),
   adminPolls: (action, payload) =>
