@@ -1,53 +1,56 @@
 # Groups Vote — Pre-cutover checklist
 
-This checklist is deliberately conservative. A successful frontend build is not proof that the application has been migrated off Base44.
+This checklist reflects the migration branch at the current checkpoint. A successful build is not proof that live Supabase data and every workflow are ready.
 
 ## Verified from the migration branch source
-- `src/lib/api.js` still imports `@/api/base44Client`.
-- `pollState`, participant auth, admin auth, admin polls, admin data, roster administration and roster generation still invoke Base44 functions.
-- Participant reservation alone calls the Cloudflare Pages route `/api/reserve`.
-- `src/lib/supabase.js` creates a browser Supabase client using only the publishable/anon key.
-- Supabase schema includes participant, session, admin, poll, reservation and roster tables.
-- The reservation RPC validates the participant token hash against `participant_sessions`.
+- `src/lib/api.js` routes poll state, participant auth, reservations, admin auth, admin polls, admin data, roster administration, and roster generation to Cloudflare Pages `/api/*` endpoints.
+- The frontend participant photo upload uses `POST /api/participant-photo`; the endpoint validates an application-managed participant session and the image bytes before uploading with the server-only service key.
+- `src/hooks/usePollState.js` subscribes to Supabase Realtime changes on `poll_change_events` and falls back to periodic refresh.
+- Cloudflare Functions exist for participant auth, admin auth/data/polls, poll state, reservation, roster management, roster generation, health, and participant photo upload.
+- The participant-auth endpoint currently implements password login and session restore. Do not assume that every participant lifecycle action is complete merely because the API facade routes to Cloudflare.
+- Supabase SQL migrations define the initial schema, atomic reservation RPC, poll-change events, photo bucket, photo upload policy lockdown, and participant photo upload cooldown.
 
-## Required before migrating participant authentication
-- Inspect the complete Base44 participant entity and session entity definitions.
-- Port the exact password derivation and verification algorithm; preserve existing hashes/salts without resetting user passwords.
-- Port recovery-code normalization and hashing exactly.
+## Participant authentication — remaining work
+- Confirm the frontend registration, recovery-code login, password recovery/reset, profile update, account deletion, and recovery-code rotation all have complete Cloudflare implementations and no hidden legacy Base44 path.
 - Preserve Base44 IDs, participant groups, soft-delete state, profile fields, active sessions and expiry timestamps during data import.
-- Ensure new session creation, restore, logout, profile update, account deletion and recovery are atomic or safely retryable.
-- Rate-limit login/recovery endpoints and return generic authentication errors.
+- Verify password hash/salt compatibility and recovery-code normalization against actual legacy records.
+- Test session creation, restore, logout, profile update, account deletion, expiry, revocation, and concurrent requests against a staging Supabase project.
+- Apply rate limits to login and recovery endpoints and return generic authentication errors.
 - Keep service-role credentials server-only.
-- Test old-account login and recovery against a staging copy before changing frontend calls.
 
-## Required before admin migration
-- Preserve admin IDs, group scopes, password hashes/salts, lockout state, password-change flags, active sessions, password requests and audit/login logs.
-- Verify every admin action enforces authorization server-side, including group boundaries.
-- Test lockout, password change/reset, session revocation and audit logging.
+## Admin authentication and authorization — remaining work
+- Preserve admin IDs, group scopes, password hashes/salts, lockout state, password-change flags, active sessions, password requests, and audit/login logs.
+- Review every admin action for server-side authorization and group scoping, including group 3B owner-only actions.
+- Test lockout, password change/reset, session revocation, password requests, and audit logging against staging data.
+- Verify concurrent failed-login attempts cannot bypass lockout thresholds.
 
-## Remaining Base44 dependencies
-The following calls in `src/lib/api.js` must be migrated and tested before removing the Base44 SDK:
-- `pollState` → `getPollState`
-- `participant` → `participantAuth`
-- `adminAuth` → `adminAuth`
-- `adminPolls` → `adminPolls`
-- `adminData` → `adminData`
-- `roster` → `rosterAdmin`
-- `rosterGenerate` → `rosterGenerate`
+## Data and schema migration — remaining work
+- Compare every Supabase table and column with the actual Base44 entities and all fields read/written by the UI and server endpoints.
+- Export and import source data without modifying Base44 production records.
+- Preserve IDs, timestamps, soft-delete markers, session expiry, group scopes, and relationships.
+- Reconcile row counts and ID-level checksums for admins, participants, sessions, polls, departments, reservations, group settings, roster schedules, roster settings, roster people, and roster wishes.
+- Verify uniqueness constraints and foreign-key-like relationships do not reject valid legacy records.
+
+## Functional and security tests
+- Participant: register, login, recovery, restore session, logout, profile edit, photo upload, account deletion, and recovery-code rotation.
+- Admin: login, group permissions, owner-only actions, password requests, lockout, audit history, and session revocation.
+- Polls: create/edit/publish/close, visibility, group restrictions, realtime updates, and result display.
+- Reservations: create/change, admin seats, full capacity, duplicate requests, concurrent requests, and atomic capacity enforcement.
+- Rosters: create/edit/copy, settings, people, wishes, generation, validation, approval/reopen, export, delete/restore/purge.
+- Storage: authenticated upload, MIME/signature/size checks, cooldown, public read behavior, and photo cleanup.
+- Realtime: event filtering, anonymous read exposure, reconnection, and polling fallback.
 
 ## Cutover gate
-Do not switch the production domain, delete Base44 data, or remove the Base44 integration until:
-1. A complete export/import has row counts and ID-level reconciliation.
-2. Participant and admin workflows pass end-to-end tests.
-3. Poll voting, admin seats, capacity concurrency and live updates pass.
-4. Roster generation, editing, wishes and approval pass.
-5. Cloudflare Pages Preview works with production-like secrets.
-6. A rollback procedure and a fresh backup are verified.
+Do not switch the production domain, merge the migration branch, delete Base44 data, or remove Base44 integration until:
+1. All SQL migrations have been reviewed and applied to a staging Supabase project.
+2. Cloudflare Pages Preview works with production-like secrets and `GET /api/health` passes.
+3. All end-to-end tests above pass.
+4. Complete export/import has row counts and ID-level reconciliation.
+5. A fresh backup and a tested rollback procedure are available.
+6. The owner explicitly approves the production cutover.
 
-## Participant authentication endpoint (in progress)
-- A Cloudflare Pages endpoint now exists at `POST /api/participant-auth`.
-- Implemented actions: `loginWithPassword` and `restore`, using the existing PBKDF2-SHA256 parameters and SHA-256 token hashes.
-- The endpoint uses the server-only `SUPABASE_SERVICE_ROLE_KEY`; it does not expose the key to the browser.
-- The frontend is intentionally NOT switched to this endpoint yet. Confirm participant rows and password hashes have been imported and reconciled first.
-- Not yet implemented on Supabase: registration, recovery-code login, profile update, account deletion, and recovery-code rotation. These remain on Base44 until their equivalents are complete.
-- Before cutover, add endpoint integration tests against a staging Supabase project, including invalid password, expired/missing session, deleted participant, and legacy password verification.
+## Current release status
+- Latest CI on commit `10f4a970bb1c511a3462a0fb239a75f030d4f274` completed successfully.
+- CI covers dependency installation, static assertions, auth cryptography tests, and production build only; it does not connect to the live Supabase project or run browser end-to-end tests.
+- Pull Request #1 remains open and draft. The migration branch is not the production branch.
+- Do not describe this migration as complete until the staging integration and data reconciliation gates pass.
