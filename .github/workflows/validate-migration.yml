@@ -132,6 +132,13 @@ jobs:
           grep -Fq "if(p.group&&p.group!==group)return json({error:'غير مصرح.'},403);" "$polls"
           grep -Fq "expired=people.filter(p=>(!p.group||p.group===g)" "$data"
           grep -Fq "pmap[r.poll_id]&&(!pmap[r.poll_id].group||pmap[r.poll_id].group===g)" "$data"
+      - name: Verify approved roster schedules cannot be edited
+        shell: bash
+        run: |
+          endpoint="functions/api/roster.js"
+          generate="functions/api/roster-generate.js"
+          grep -Fq "if(s.status==='approved')return json({error:'الجدول معتمد ومقفول. رجّعه لمسودة الأول لو محتاج تعدّل.'},400);" "$endpoint"
+          grep -Fq "if(s.status==='approved')return json({error:'الجدول معتمد ومقفول.'},400);" "$generate"
       - name: Test legacy-compatible auth cryptography
         run: npm run test:auth
       - name: Run production build
