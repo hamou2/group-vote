@@ -221,7 +221,7 @@ export async function onRequestPost({ request, env }) {
     if (action === 'passwordDecision') {
       const admin=await getAdmin(env,body.token);
       if(!admin)return json({error:'انتهت الجلسة، سجّل دخول من جديد.'},401);
-      if(String(admin.group||OWNER_GROUP)!==OWNER_GROUP)return json({error:'الموافقة لمسؤول 3B فقط.'},403);
+      if(admin.group!==OWNER_GROUP)return json({error:'الموافقة لمسؤول 3B فقط.'},403);
       const req=(await rows(env,'admin_password_requests',params({select:'*',id:`eq.${String(body.request_id||'')}`,limit:'1'})))[0];
       if(!req)return json({error:'الطلب مش موجود.'},404);
       if(req.status!=='pending')return json({error:'الطلب ده اتحسم بالفعل.'},400);
