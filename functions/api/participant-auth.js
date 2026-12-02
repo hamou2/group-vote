@@ -186,24 +186,28 @@ async function recoverAccount(env, body) {
   const pq=new URLSearchParams({select:'*',id:`eq.${session.participant_id}`,deleted_at:'is.null',limit:'1'});
   const participant=(await readRows(env,'participants',pq.toString()))[0];
   if(!participant)return {body:{error:'كود الاستعادة غير صحيح.'},status:400};
-  // Consume the recovery-code-bearing session first. DELETE ... RETURNING is
-  // atomic: only one concurrent request can obtain the deleted row.
-  const consumeQ = new URLSearchParams({
-    id: `eq.${session.id}`,
-    participant_id: `eq.${participant.id}`,
-    recovery_code_hash: `eq.${hash}`,
-  });
-  const consumed = await writeRows(env, 'participant_sessions', 'DELETE', consumeQ.toString(), {});
-  if (!consumed.length) return {body:{error:'كود الاستعادة غير صحيح أو تم استخدامه.'},status:400};
-
+  // Rotate the recovery code and create the new session in one database
+  // transaction. A failed request cannot strand the participant between steps.
   const nextRecoveryCode = randomRecoveryCode();
-  const update=new URLSearchParams({id:`eq.${participant.id}`});
-  const updated=(await writeRows(env,'participants','PATCH',update.toString(),{
-    last_seen_at:new Date().toISOString(),
-    recovery_code:nextRecoveryCode,
-  }))[0] || {...participant,recovery_code:nextRecoveryCode};
-  const token=await issueSession(env,participant.id,nextRecoveryCode);
-  return {body:{token,participant:ownProfile(updated)},status:200};
+  const token = randomToken(32);
+  const base = String(env.SUPABASE_URL || '').replace(/\/+$/, '');
+  const key = String(env.SUPABASE_SERVICE_ROLE_KEY || '');
+  const rpc = await fetch(`${base}/rest/v1/rpc/participant_recover`, {
+    method: 'POST',
+    headers: { apikey: key, Authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      p_recovery_hash: hash,
+      p_new_recovery_code: nextRecoveryCode,
+      p_new_recovery_hash: await sha256Hex(normalizeCode(nextRecoveryCode)),
+      p_new_token_hash: await sha256Hex(token),
+      p_expires_at_ms: Date.now() + SESSION_TTL_MS,
+    }),
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!rpc.ok) throw new Error(`Participant recovery RPC failed: ${rpc.status}`);
+  const result = await rpc.json();
+  if (!result?.ok || !result?.participant) return {body:{error:'كود الاستعادة غير صحيح أو تم استخدامه.'},status:400};
+  return {body:{token,participant:ownProfile(result.participant)},status:200};
 }
 async function rotateRecovery(env, body) {
   const participant=await authenticatedParticipant(env,body.token);
