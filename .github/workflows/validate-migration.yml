@@ -77,6 +77,24 @@ jobs:
             echo "Obsolete non-transactional recovery implementation remains."
             exit 1
           fi
+      - name: Verify transactional participant recovery-code rotation
+        shell: bash
+        run: |
+          migration="supabase/migrations/0009_participant_rotate_recovery_rpc.sql"
+          endpoint="functions/api/participant-auth.js"
+          grep -Fq "create or replace function public.participant_rotate_recovery" "$migration"
+          grep -Fq "for update" "$migration"
+          grep -Fq "set recovery_code = p_new_recovery_code" "$migration"
+          grep -Fq "set recovery_code_hash = p_new_recovery_hash" "$migration"
+          grep -Fq "grant execute on function public.participant_rotate_recovery" "$migration"
+          grep -Fq "/rest/v1/rpc/participant_rotate_recovery" "$endpoint"
+      - name: Verify migration sequence is complete
+        shell: bash
+        run: |
+          for n in 0002 0003 0004 0005 0006 0007 0008 0009; do
+            count=$(find supabase/migrations -maxdepth 1 -type f -name "${n}_*.sql" | wc -l)
+            test "$count" -eq 1 || { echo "Expected exactly one migration beginning with $n"; exit 1; }
+          done
       - name: Verify atomic admin login lockout
         shell: bash
         run: |
