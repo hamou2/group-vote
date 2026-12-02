@@ -15,6 +15,7 @@ This checklist reflects the migration branch at the current checkpoint. A succes
 - Preserve Base44 IDs, participant groups, soft-delete state, profile fields, active sessions and expiry timestamps during data import.
 - Verify password hash/salt compatibility and recovery-code normalization against actual legacy records.
 - Recovery codes are consumed, rotated, and replaced with a new login session through the transactional Supabase RPC in migration `0007_participant_recover_rpc.sql`; the operation rolls back as a unit and rejects replayed or expired codes. CI checks the endpoint and migration wiring.
+- Admin login lockout attempts are updated atomically through migration `0008_atomic_admin_login_lockout.sql`; CI checks that the API calls the RPC instead of using a read-modify-write counter.
 - Test session creation, restore, logout, profile update, account deletion, expiry, revocation, recovery-code replay rejection, and concurrent requests against a staging Supabase project.
 - Apply rate limits to login and recovery endpoints and return generic authentication errors.
 - Keep service-role credentials server-only.
@@ -23,7 +24,7 @@ This checklist reflects the migration branch at the current checkpoint. A succes
 - Preserve admin IDs, group scopes, password hashes/salts, lockout state, password-change flags, active sessions, password requests, and audit/login logs.
 - Review every admin action for server-side authorization and group scoping, including group 3B owner-only actions.
 - Test lockout, password change/reset, session revocation, password requests, and audit logging against staging data.
-- Verify concurrent failed-login attempts cannot bypass lockout thresholds.
+- Admin failed-login attempts now increment and trigger lockout through the transactional Supabase RPC in migration `0008_atomic_admin_login_lockout.sql`, preventing concurrent requests from losing increments. Verify this under staging load.
 
 ## Data and schema migration — remaining work
 - Compare every Supabase table and column with the actual Base44 entities and all fields read/written by the UI and server endpoints.
