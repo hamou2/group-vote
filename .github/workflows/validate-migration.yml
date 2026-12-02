@@ -93,10 +93,20 @@ jobs:
       - name: Verify migration sequence is complete
         shell: bash
         run: |
-          for n in 0002 0003 0004 0005 0006 0007 0008 0009; do
+          for n in 0002 0003 0004 0005 0006 0007 0008 0009 0010; do
             count=$(find supabase/migrations -maxdepth 1 -type f -name "${n}_*.sql" | wc -l)
             test "$count" -eq 1 || { echo "Expected exactly one migration beginning with $n"; exit 1; }
           done
+      - name: Verify server-side participant auth rate limits
+        shell: bash
+        run: |
+          migration="supabase/migrations/0010_participant_auth_rate_limit.sql"
+          endpoint="functions/api/participant-auth.js"
+          grep -Fq "create table if not exists public.participant_auth_rate_limits" "$migration"
+          grep -Fq "create or replace function public.consume_participant_auth_attempt" "$migration"
+          grep -Fq "grant execute on function public.consume_participant_auth_attempt" "$migration"
+          grep -Fq "/rest/v1/rpc/consume_participant_auth_attempt" "$endpoint"
+          grep -Fq "['register','recover','loginWithPassword'].includes(body.action)" "$endpoint"
       - name: Verify atomic admin login lockout
         shell: bash
         run: |
