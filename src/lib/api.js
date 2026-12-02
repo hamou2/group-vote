@@ -112,7 +112,9 @@ export const api = {
   adminData: (action, payload) =>
     callCloudflare('/api/admin-data', { ...(payload || {}), action, token: getAdminToken() }),
   roster: (action, payload) =>
-    invoke('rosterAdmin', { ...(payload || {}), action, token: getAdminToken() }),
+    ['list', 'trash', 'get'].includes(action)
+      ? callCloudflare('/api/roster', { ...(payload || {}), action, token: getAdminToken() })
+      : invoke('rosterAdmin', { ...(payload || {}), action, token: getAdminToken() }),
   rosterGenerate: (payload) =>
     invoke('rosterGenerate', { ...(payload || {}), token: getAdminToken() }),
 };
