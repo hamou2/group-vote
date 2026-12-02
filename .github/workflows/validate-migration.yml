@@ -93,7 +93,7 @@ jobs:
       - name: Verify migration sequence is complete
         shell: bash
         run: |
-          for n in 0002 0003 0004 0005 0006 0007 0008 0009 0010 0011 0012; do
+          for n in 0002 0003 0004 0005 0006 0007 0008 0009 0010 0011 0012 0013; do
             count=$(find supabase/migrations -maxdepth 1 -type f -name "${n}_*.sql" | wc -l)
             test "$count" -eq 1 || { echo "Expected exactly one migration beginning with $n"; exit 1; }
           done
@@ -160,6 +160,17 @@ jobs:
           generate="functions/api/roster-generate.js"
           grep -Fq "if(s.status==='approved')return json({error:'الجدول معتمد ومقفول. رجّعه لمسودة الأول لو محتاج تعدّل.'},400);" "$endpoint"
           grep -Fq "if(s.status==='approved')return json({error:'الجدول معتمد ومقفول.'},400);" "$generate"
+      - name: Verify approved roster immutability at the database boundary
+        shell: bash
+        run: |
+          migration="supabase/migrations/0013_approved_roster_database_guard.sql"
+          endpoint="functions/api/roster.js"
+          grep -Fq "create trigger roster_schedules_approved_guard" "$migration"
+          grep -Fq "create trigger roster_settings_approved_guard" "$migration"
+          grep -Fq "create trigger roster_people_approved_guard" "$migration"
+          grep -Fq "create trigger roster_wishes_approved_guard" "$migration"
+          grep -Fq "Approved roster is immutable" "$migration"
+          grep -Fq "const statusUpdate=status==='approved'?" "$endpoint"
       - name: Test legacy-compatible auth cryptography
         run: npm run test:auth
       - name: Run production build
