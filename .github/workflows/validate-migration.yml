@@ -62,6 +62,14 @@ jobs:
             echo "Participant photo upload must not bypass the authenticated server endpoint."
             exit 1
           fi
+      - name: Verify one-time participant recovery codes
+        shell: bash
+        run: |
+          endpoint="functions/api/participant-auth.js"
+          grep -Fq "Recovery codes are single-use" "$endpoint"
+          grep -Fq "const nextRecoveryCode = randomRecoveryCode()" "$endpoint"
+          grep -Fq "issueSession(env,participant.id,nextRecoveryCode)" "$endpoint"
+          grep -Fq "session.recovery_code_hash = await sha256Hex(normalizeCode(recoveryCode))" "$endpoint"
       - name: Test legacy-compatible auth cryptography
         run: npm run test:auth
       - name: Run production build
