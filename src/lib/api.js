@@ -67,6 +67,20 @@ async function invoke(name, payload, attempt = 0) {
   }
 }
 
+async function callCloudflare(path, payload) {
+  try {
+    const response = await fetch(path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload || {}),
+    });
+    const data = await response.json().catch(() => ({}));
+    return { ...data, http_status: response.status };
+  } catch (error) {
+    return { error: 'الاتصال بالخدمة غير متاح حاليًا.', http_status: 503 };
+  }
+}
+
 export const api = {
   pollState: (params) =>
     invoke('getPollState', { ...(params || {}), participant_token: readParticipantToken() }),
