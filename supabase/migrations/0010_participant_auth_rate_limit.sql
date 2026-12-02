@@ -39,14 +39,14 @@ begin
   values (p_key_hash, p_now_ms, 1)
   on conflict (key_hash) do update
   set window_started_ms = case
-        when public.participant_auth_rate_limits.window_started_ms + p_window_ms <= p_now_ms
+        when participant_auth_rate_limits.window_started_ms + p_window_ms <= p_now_ms
           then p_now_ms
-        else public.participant_auth_rate_limits.window_started_ms
+        else participant_auth_rate_limits.window_started_ms
       end,
       attempts = case
-        when public.participant_auth_rate_limits.window_started_ms + p_window_ms <= p_now_ms
+        when participant_auth_rate_limits.window_started_ms + p_window_ms <= p_now_ms
           then 1
-        else public.participant_auth_rate_limits.attempts + 1
+        else participant_auth_rate_limits.attempts + 1
       end
   returning * into v_row;
 
