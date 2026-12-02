@@ -15,7 +15,7 @@
 - `src/api/base44Client.js` still creates the Base44 SDK client.
 - `src/lib/AuthContext.jsx` still relies on Base44 app settings and user auth.
 - `src/lib/api.js` still invokes Base44 functions for participant auth, poll state, reservations, admin and roster.
-- Participant reservation currently still validates the session and reads poll/department metadata through Base44 before calling the Supabase RPC. It is not yet a Base44-independent path.
+- Participant reservation now validates the token and performs the actual booking entirely through Supabase RPC. The read-only poll display and other application features still depend on Base44.
 
 ## Not yet migrated
 - Participant registration, login, recovery, session restore, profile updates and account deletion.
@@ -31,5 +31,5 @@
 - Do not apply migrations to the production Supabase project until the current live schema has been inspected and the SQL has been tested on a disposable project.
 - Never put the Supabase service-role key in browser code or a `VITE_*` variable. Browser code must use the anon/publishable key with explicit RLS policies. Privileged operations belong in verified server-side functions/RPCs.
 
-## Deployment gate
+## Cloudflare Pages reservation endpoint configuration\nSet these as Cloudflare Pages server-side variables/secrets (not as \`VITE_\` variables): \`SUPABASE_URL\` and \`SUPABASE_SERVICE_ROLE_KEY\`. The service-role key must never be sent to the browser.\n\n## Deployment gate
 Do not switch production traffic or delete Base44 data until all listed workflows are migrated, the app builds without Base44 dependencies, and participant/admin/roster workflows pass end-to-end tests.
