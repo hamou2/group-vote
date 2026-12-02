@@ -109,8 +109,8 @@ async function updateProfile(env, body) {
     return {body:{error:'الاسم ده مستخدم في حساب تاني، اختار اسم مختلف.'},status:409};
   const q=new URLSearchParams({id:`eq.${p.id}`});
   const updated=(await writeRows(env,'participants','PATCH',q.toString(),{full_name:n.name,gender,group,photo_url:photo,last_seen_at:new Date().toISOString()}))[0]||p;
-  const sh=new URLSearchParams({token_hash:`eq.${await sha256Hex(body.token)}`});
-  await writeRows(env,'participant_sessions','DELETE',sh.toString(),{});
+  // Keep the active session valid after a profile edit. The client retains this
+  // token; deleting its session here silently logs the participant out.
   return {body:{participant:ownProfile(updated)},status:200};
 }
 async function logoutParticipant(env, body) {
