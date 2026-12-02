@@ -1,4 +1,4 @@
-import { buildCalendar, cleanFlex, coverageFromTable, feasibility, improveWishes, overallSatisfaction, personWishes as unusedPersonWishes, resolveFlexCoverage, satisfactionMap, solveRoster, validateRoster, wishFirstBuild, fairnessScore } from '../../base44/shared/roster.ts';
+import { buildCalendar, cleanFlex, coverageFromTable, feasibility, improveWishes, overallSatisfaction, resolveFlexCoverage, satisfactionMap, solveRoster, validateRoster, wishFirstBuild, fairnessScore } from '../../base44/shared/roster.ts';
 import { personWishes } from '../../base44/shared/wishText.ts';
 const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store'}});
 const q=o=>new URLSearchParams(o).toString();
