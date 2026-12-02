@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Camera, Loader2, Lock, Trash2, UserRound } from 'lucide-react';
-import { base44 } from '@/api/base44Client';
+import { supabase } from '@/lib/supabase';
 import ParticipantAvatar from '@/components/ParticipantAvatar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -49,8 +49,15 @@ export default function ProfileFields({
     }
     setUploading(true);
     try {
-      const result = await base44.integrations.Core.UploadPublicFile({ file });
-      if (result && result.file_url) setPhotoUrl(result.file_url);
+      if (!supabase) throw new Error('خدمة الصور غير مُعدة حاليًا.');
+      const extension = file.type === 'image/jpeg' ? 'jpg' : file.type.split('/')[1].replace(/[^a-z0-9]/gi, '').toLowerCase();
+      const objectPath = `photos/${crypto.randomUUID()}.${extension}`;
+      const { error } = await supabase.storage
+        .from('participant-photos')
+        .upload(objectPath, file, { contentType: file.type, cacheControl: '31536000', upsert: false });
+      if (error) throw error;
+      const { data } = supabase.storage.from('participant-photos').getPublicUrl(objectPath);
+      if (data?.publicUrl) setPhotoUrl(data.publicUrl);
       else if (onError) onError('تعذّر رفع الصورة، جرّب تاني.');
     } catch (error) {
       if (onError) onError('تعذّر رفع الصورة، جرّب تاني.');
