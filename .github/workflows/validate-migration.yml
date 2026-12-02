@@ -126,12 +126,22 @@ jobs:
           data="functions/api/admin-data.js"
           polls="functions/api/admin-polls.js"
           grep -Fq "scopedRecent=recent.filter(r=>visible.some(p=>p.id===r.poll_id))" "$data"
-          grep -Fq "(!x.group||x.group===g)" "$data"
+          grep -Fq "participantVisible=(p,g)=>p.group?p.group===g:g==='3B'" "$data"
           grep -Fq "select:'id,group,deleted_at'" "$data"
-          grep -Fq "(!p.group||p.group===group)" "$polls"
-          grep -Fq "if(p.group&&p.group!==group)return json({error:'غير مصرح.'},403);" "$polls"
-          grep -Fq "expired=people.filter(p=>(!p.group||p.group===g)" "$data"
-          grep -Fq "pmap[r.poll_id]&&(!pmap[r.poll_id].group||pmap[r.poll_id].group===g)" "$data"
+          grep -Fq "const canManagePoll=(poll,admin,group)=>poll.group?poll.group===group:(group==='3B'||poll.admin_id===admin.id);" "$polls"
+          grep -Fq "if(!canManagePoll(p,admin,group))return json({error:'غير مصرح.'},403);" "$polls"
+          grep -Fq "expired=people.filter(p=>(p.group===g||(!p.group&&g==='3B'))" "$data"
+          grep -Fq "pmap[r.poll_id]&&pollVisible(pmap[r.poll_id],a,g)" "$data"
+      - name: Verify legacy records cannot cross admin group boundaries
+        shell: bash
+        run: |
+          data="functions/api/admin-data.js"
+          polls="functions/api/admin-polls.js"
+          grep -Fq "if(p.group?p.group!==g:g!=='3B')" "$data"
+          grep -Fq "if(!pollVisible(p,a,g))" "$data"
+          grep -Fq "if(!canManagePoll(p,admin,group))" "$polls"
+          grep -Fq "participantVisible=(p,g)=>p.group?p.group===g:g==='3B'" "$data"
+          grep -Fq "const canManagePoll=(poll,admin,group)=>poll.group?poll.group===group:(group==='3B'||poll.admin_id===admin.id);" "$polls"
       - name: Verify approved roster schedules cannot be edited
         shell: bash
         run: |
