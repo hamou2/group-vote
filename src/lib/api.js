@@ -85,7 +85,7 @@ export const api = {
   pollState: (params) =>
     invoke('getPollState', { ...(params || {}), participant_token: readParticipantToken() }),
   participant: (action, payload) =>
-    ['restore', 'loginWithPassword', 'updateProfile', 'deleteAccount'].includes(action)
+    ['restore', 'loginWithPassword', 'updateProfile', 'deleteAccount', 'recover', 'rotateRecovery'].includes(action)
       ? callCloudflare('/api/participant-auth', { ...(payload || {}), action })
       : invoke('participantAuth', { ...(payload || {}), action }),
   reserve: async (payload) => {
