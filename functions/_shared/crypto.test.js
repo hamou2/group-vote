@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { webcrypto } from 'node:crypto';
-import { hashPassword, normalizeCode, sha256Hex, verifyPassword } from './crypto.js';
+import { hashPassword, normalizeCode, randomPersonalCode, randomRecoveryCode, sha256Hex, verifyPassword } from './crypto.js';
 
 globalThis.crypto ||= webcrypto;
 
@@ -22,4 +22,12 @@ test('PBKDF2-SHA256 verifies legacy password hashes with their original salt', a
 
 test('recovery codes normalize exactly as in the Base44 implementation', () => {
   assert.equal(normalizeCode('3b-abcd-1234'), '3BABCD1234');
+});
+
+test('generated recovery and personal codes preserve the legacy formats', () => {
+  const recovery = randomRecoveryCode();
+  const personal = randomPersonalCode();
+  assert.match(recovery, /^3B-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}$/);
+  assert.match(personal, /^ID-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}$/);
+  assert.equal(normalizeCode(recovery).length, 10);
 });
