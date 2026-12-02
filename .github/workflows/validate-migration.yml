@@ -120,6 +120,16 @@ jobs:
             echo "Non-atomic admin lockout counter remains."
             exit 1
           fi
+      - name: Verify admin data and poll routes are group-scoped
+        shell: bash
+        run: |
+          data="functions/api/admin-data.js"
+          polls="functions/api/admin-polls.js"
+          grep -Fq "scopedRecent=recent.filter(r=>visible.some(p=>p.id===r.poll_id))" "$data"
+          grep -Fq "(!x.group||x.group===g)" "$data"
+          grep -Fq "(!p.group||p.group===group)" "$polls"
+          grep -Fq "if(p.group&&p.group!==group)return json({error:'غير مصرح.'},403);" "$polls"
+          grep -Fq "expired=people.filter(p=>(!p.group||p.group===g)" "$data"
       - name: Test legacy-compatible auth cryptography
         run: npm run test:auth
       - name: Run production build
