@@ -146,6 +146,13 @@ jobs:
           grep -Fq "pp.filter(x=>participantVisible(x,g))" "$data"
           grep -Fq "detail(env,currentPoll,g)" "$data"
           grep -Fq "detail(env,p,g)" "$data"
+      - name: Verify poll edits validate destructive department changes before writes
+        shell: bash
+        run: |
+          polls="functions/api/admin-polls.js"
+          grep -Fq "Validate every destructive department change before mutating the poll or any child rows." "$polls"
+          grep -Fq "for(const d of oldDeps){if(!parsed.departments.some(next=>next.id===d.id)&&(counts[d.id]||0)>0)return json" "$polls"
+          grep -Fq "Cannot delete a department that still has reservations" supabase/migrations/0012_department_capacity_guard.sql
       - name: Verify poll detail authorization is scoped to the admin group
         shell: bash
         run: |
