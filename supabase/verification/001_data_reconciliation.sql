@@ -47,6 +47,32 @@ union all
 select 'duplicate_participant_poll_reservations', count(*)
 from (select poll_id,participant_id from public.reservations where not is_admin group by poll_id,participant_id having count(*)>1) d;
 
+
+-- Group assignment and cross-group reservation checks must be reviewed.
+select 'participants_without_group' as check_name, count(*)::bigint as rows
+from public.participants where nullif("group",'') is null
+union all
+select 'polls_without_resolved_group', count(*)
+from public.polls p
+left join public.admin_users a on a.id=p.admin_id
+where coalesce(nullif(p."group",''),nullif(a."group",'')) is null
+union all
+select 'reservations_cross_group', count(*)
+from public.reservations r
+join public.participants p on p.id=r.participant_id
+join public.polls po on po.id=r.poll_id
+left join public.admin_users a on a.id=po.admin_id
+where not r.is_admin
+  and coalesce(nullif(po."group",''),nullif(a."group",'')) is distinct from nullif(p."group",'')
+union all
+select 'participants_with_unknown_group', count(*)
+from public.participants where nullif("group",'') is not null
+  and "group" not in ('1A','1B','1C','2A','2B','2C','3A','3B','3C','4A','4B','4C')
+union all
+select 'admins_with_unknown_group', count(*)
+from public.admin_users where nullif("group",'') is not null
+  and "group" not in ('1A','1B','1C','2A','2B','2C','3A','3B','3C','4A','4B','4C');
+
 -- Capacity must never be lower than the number of existing reservations.
 select d.id as department_id, d.name, d.capacity,
        count(r.id)::bigint as reserved
