@@ -7,6 +7,13 @@
 - GitHub Actions validates the migration branch on every push and pull request.
 - CI runs dependency installation, static migration/security assertions, participant-auth crypto tests, and `npm run build`. It does not connect to the live Supabase project or run browser end-to-end tests.
 
+## Latest code review — 2026-12-02
+- Admin authentication, poll administration, and poll-state admin access now fail closed when an admin has no explicit valid group; no implicit fallback to owner group 3B.
+- Admin poll detail and poll-state participant reservations are filtered to the poll/admin group, with ungrouped legacy participants visible only in owner scope.
+- CI includes static assertions for these authorization boundaries. The dependency audit step was moved after static assertions, auth tests, and the production build so a dependency-audit failure does not skip those diagnostics.
+- The last observed GitHub Actions run (PR merge commit for the previous head) failed at `npm audit --omit=dev --audit-level=high`: Zod is below the patched 4.6.6 release. The Quill 2.0.3 advisory is also reported. Later code commits do not yet have a confirmed green run.
+- Cloudflare's last observed preview attempt for commit `6a75f0f` failed and was not deployed. No successful preview for the latest code is confirmed.
+
 ## Present in the migration branch
 - Cloudflare Pages configuration and API endpoints for health, participant authentication, admin authentication/data/polls, poll state, reservation, roster management, and roster generation.
 - Supabase browser client bootstrap and server-side access through Cloudflare environment bindings.
