@@ -235,7 +235,7 @@ async function rotateRecovery(env, body) {
   if(!participant)return {body:{error:'انتهت الجلسة، سجّل بياناتك من جديد.'},status:401};
   const code=randomRecoveryCode();
   const tokenHash=await sha256Hex(body.token);
-  const base=String(env.SUPABASE_URL||'').replace(/\\/+$/,'');
+  const base=String(env.SUPABASE_URL||'').replace(/\/+$/,'');
   const key=String(env.SUPABASE_SERVICE_ROLE_KEY||'');
   const response=await fetch(`${base}/rest/v1/rpc/participant_rotate_recovery`,{
     method:'POST',
