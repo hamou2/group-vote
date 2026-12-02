@@ -14,7 +14,8 @@ This checklist reflects the migration branch at the current checkpoint. A succes
 - Confirm the frontend registration, recovery-code login, password recovery/reset, profile update, account deletion, and recovery-code rotation all have complete Cloudflare implementations and no hidden legacy Base44 path.
 - Preserve Base44 IDs, participant groups, soft-delete state, profile fields, active sessions and expiry timestamps during data import.
 - Verify password hash/salt compatibility and recovery-code normalization against actual legacy records.
-- Test session creation, restore, logout, profile update, account deletion, expiry, revocation, and concurrent requests against a staging Supabase project.
+- Recovery codes now rotate immediately after successful recovery, so the code just used cannot be replayed. CI checks this behavior's implementation markers.
+- Test session creation, restore, logout, profile update, account deletion, expiry, revocation, recovery-code replay rejection, and concurrent requests against a staging Supabase project.
 - Apply rate limits to login and recovery endpoints and return generic authentication errors.
 - Keep service-role credentials server-only.
 
