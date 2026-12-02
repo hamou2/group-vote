@@ -30,9 +30,18 @@ async function db(env, table, method = 'GET', query = '', body) {
     signal: AbortSignal.timeout(8000),
   });
   if (!response.ok) {
-    const detail = (await response.text()).slice(0, 250);
-    console.error('Supabase admin auth request failed', table, response.status, detail);
-    throw new Error(`Supabase request failed (${table}): ${response.status}`);
+    const raw = await response.text();
+    let upstream = {};
+    try { upstream = JSON.parse(raw); } catch {}
+    const detail = {
+      status: response.status,
+      code: String(upstream.code || ''),
+      message: String(upstream.message || raw || '').slice(0, 220),
+    };
+    console.error('Supabase admin auth request failed', table, detail);
+    const error = new Error(`Supabase request failed (${table}): ${response.status}`);
+    error.upstream = detail;
+    throw error;
   }
   if (response.status === 204) return [];
   const text = await response.text();
@@ -264,6 +273,10 @@ export async function onRequestPost({ request, env }) {
     return json({ error: 'طلب غير معروف.' }, 400);
   } catch (error) {
     console.error('Admin auth endpoint failed', { stage: diagnosticStage, name: error?.name || 'Error', message: String(error?.message || error).slice(0, 300) });
-    return json({ error: `خدمة حسابات الأدمن غير متاحة حاليًا. (AUTH_${diagnosticStage.toUpperCase()})`, diagnostic_code: `AUTH_${diagnosticStage.toUpperCase()}` }, 503);
+    return json({
+      error: `خدمة حسابات الأدمن غير متاحة حاليًا. (AUTH_${diagnosticStage.toUpperCase()})`,
+      diagnostic_code: `AUTH_${diagnosticStage.toUpperCase()}`,
+      diagnostic_info: error?.upstream || null,
+    }, 503);
   }
 }
