@@ -62,19 +62,21 @@ jobs:
             echo "Participant photo upload must not bypass the authenticated server endpoint."
             exit 1
           fi
-      - name: Verify one-time participant recovery codes
+      - name: Verify participant recovery uses atomic Supabase RPC
         shell: bash
         run: |
+          migration="supabase/migrations/0007_participant_recover_rpc.sql"
           endpoint="functions/api/participant-auth.js"
-          grep -Fq "Consume the recovery-code-bearing session first." "$endpoint"
-          grep -Fq "const nextRecoveryCode = randomRecoveryCode()" "$endpoint"
-          grep -Fq "issueSession(env,participant.id,nextRecoveryCode)" "$endpoint"
-          grep -Fq 'recovery_code_hash: `eq.${hash}`' "$endpoint"
-          grep -Fq "const consumed = await writeRows(env, 'participant_sessions', 'DELETE'" "$endpoint"
-          grep -Fq "if (!consumed.length)" "$endpoint"
-          grep -Fq "expires_at_ms" "$endpoint"
-          grep -Fq "Number(session.expires_at_ms)>Date.now()" "$endpoint"
-          grep -Fq "session.recovery_code_hash = await sha256Hex(normalizeCode(recoveryCode))" "$endpoint"
+          grep -Fq "create or replace function public.participant_recover" "$migration"
+          grep -Fq "for update" "$migration"
+          grep -Fq "delete from public.participant_sessions" "$migration"
+          grep -Fq "insert into public.participant_sessions" "$migration"
+          grep -Fq "grant execute on function public.participant_recover" "$migration"
+          grep -Fq "/rest/v1/rpc/participant_recover" "$endpoint"
+          if grep -Fq "const consumed = await writeRows" "$endpoint"; then
+            echo "Obsolete non-transactional recovery implementation remains."
+            exit 1
+          fi
       - name: Verify transactional participant recovery RPC
         shell: bash
         run: |
