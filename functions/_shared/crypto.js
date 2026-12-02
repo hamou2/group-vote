@@ -62,3 +62,19 @@ export async function verifyPassword(password, salt, expectedHash) {
 export function normalizeCode(input) {
   return String(input || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
 }
+
+const CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+
+export function randomRecoveryCode() {
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  const chars = Array.from(bytes).map((byte) => CODE_ALPHABET[byte % CODE_ALPHABET.length]).join('');
+  return `3B-${chars.slice(0, 4)}-${chars.slice(4, 8)}`;
+}
+
+export function randomPersonalCode() {
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  const chars = Array.from(bytes).map((byte) => CODE_ALPHABET[byte % CODE_ALPHABET.length]).join('');
+  return `ID-${chars.slice(0, 4)}-${chars.slice(4, 8)}`;
+}
