@@ -3,14 +3,14 @@
 ## Current checkpoint
 - Migration branch: `migration/base44-to-cloudflare-supabase`
 - Pull request: #1 (open; not merged into `main`).
-- Latest changes include authenticated participant-photo uploads, transactional participant recovery, atomic admin lockout and auth throttling, stricter legacy admin group isolation, reservation group enforcement, and database-level department capacity guards.
+- Latest changes include authenticated participant-photo uploads, transactional participant recovery, atomic admin lockout and auth throttling, stricter legacy admin group isolation, reservation group enforcement, database-level department capacity guards, and database-level approved-roster immutability.
 - GitHub Actions validates the migration branch on every push and pull request.
 - CI runs dependency installation, static migration/security assertions, participant-auth crypto tests, and `npm run build`. It does not connect to the live Supabase project or run browser end-to-end tests.
 
 ## Present in the migration branch
 - Cloudflare Pages configuration and API endpoints for health, participant authentication, admin authentication/data/polls, poll state, reservation, roster management, and roster generation.
 - Supabase browser client bootstrap and server-side access through Cloudflare environment bindings.
-- SQL baseline schema, participant reservation RPC, poll-change event table/triggers, participant photo storage bucket configuration, transactional auth functions, reservation group-scope trigger (`0011`), and serialized capacity/deletion guard (`0012`).
+- SQL baseline schema, participant reservation RPC, poll-change event table/triggers, participant photo storage bucket configuration, transactional auth functions, reservation group-scope trigger (`0011`), serialized capacity/deletion guard (`0012`), and approved-roster parent/child guards (`0013`).
 - Frontend API facade routes the migrated workflows to `/api/*`.
 - `package.json` no longer declares the Base44 SDK or Vite plugin; Vite config uses the React plugin and local source alias.
 
@@ -36,7 +36,7 @@ Never put the service-role key in a `VITE_*` variable.
 ## Remaining release gates
 1. Inspect and apply the SQL migrations to the intended Supabase project; verify table/column compatibility with all Base44 entities.
 2. Deploy the migration branch to Cloudflare Pages Preview and verify `GET /api/health`.
-3. Run end-to-end tests for participant registration/login/session restore/logout/profile deletion, admin login/permissions, poll lifecycle, reservation/change/full-capacity/concurrent requests, and all roster create/edit/copy/generate/approve/restore flows.
+3. Run end-to-end tests for participant registration/login/session restore/logout/profile deletion, admin login/permissions, poll lifecycle, reservation/change/full-capacity/concurrent requests, and all roster create/edit/copy/generate/approve/reopen/restore flows.
 4. Verify authenticated photo uploads, public photo reads, photo cleanup, and realtime authorization/filtering in the deployed environment.
 5. Import and reconcile real data, preserving IDs and counts; compare admins, participants, sessions, polls, departments, reservations, and roster records.
 6. Only after all gates pass, merge the PR and configure Cloudflare Pages production deployment from `main`. Keep Base44 available as rollback until production verification is complete.
