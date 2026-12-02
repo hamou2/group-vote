@@ -141,6 +141,11 @@ jobs:
           grep -Fq "if(!canManagePoll(p,admin,group))return json({error:'غير مصرح.'},403);" "$polls"
           grep -Fq "expired=people.filter(p=>(p.group===g||(!p.group&&g==='3B'))" "$data"
           grep -Fq "pmap[r.poll_id]&&pollVisible(pmap[r.poll_id],a,g)" "$data"
+          grep -Fq "async function detail(e,p,g)" "$data"
+          grep -Fq "people.filter(x=>participantVisible(x,g))" "$data"
+          grep -Fq "pp.filter(x=>participantVisible(x,g))" "$data"
+          grep -Fq "detail(env,currentPoll,g)" "$data"
+          grep -Fq "detail(env,p,g)" "$data"
       - name: Verify poll detail authorization is scoped to the admin group
         shell: bash
         run: |
