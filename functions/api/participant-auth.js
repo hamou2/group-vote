@@ -143,7 +143,7 @@ function normalizeCode(value) {
 async function allowParticipantAuthAttempt(env, request, action) {
   const ip=String(request.headers.get('cf-connecting-ip')||'unknown').slice(0,80);
   const keyHash=await sha256Hex(`${action}:${ip}`);
-  const base=String(env.SUPABASE_URL||'').replace(/\\/+$/,'');
+  const base = String(env.SUPABASE_URL || '').replace(/\/+$/, '');
   const key=String(env.SUPABASE_SERVICE_ROLE_KEY||'');
   const response=await fetch(`${base}/rest/v1/rpc/consume_participant_auth_attempt`,{
     method:'POST',
