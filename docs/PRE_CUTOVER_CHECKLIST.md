@@ -15,6 +15,7 @@ This checklist reflects the migration branch at the current checkpoint. A succes
 - Preserve Base44 IDs, participant groups, soft-delete state, profile fields, active sessions and expiry timestamps during data import.
 - Verify password hash/salt compatibility and recovery-code normalization against actual legacy records.
 - Recovery codes are consumed, rotated, and replaced with a new login session through the transactional Supabase RPC in migration `0007_participant_recover_rpc.sql`; the operation rolls back as a unit and rejects replayed or expired codes. CI checks the endpoint and migration wiring.
+- Recovery-code rotation for an already signed-in participant now updates the participant's displayed code and session hash through the transactional RPC in migration `0009_participant_rotate_recovery_rpc.sql`; this prevents partial updates from invalidating the code. CI checks the API and migration wiring.
 - Admin login lockout attempts are updated atomically through migration `0008_atomic_admin_login_lockout.sql`; CI checks that the API calls the RPC instead of using a read-modify-write counter.
 - Test session creation, restore, logout, profile update, account deletion, expiry, revocation, recovery-code replay rejection, and concurrent requests against a staging Supabase project.
 - Apply rate limits to login and recovery endpoints and return generic authentication errors.
@@ -52,7 +53,7 @@ Do not switch the production domain, merge the migration branch, delete Base44 d
 6. The owner explicitly approves the production cutover.
 
 ## Current release status
-- Latest CI on commit `10f4a970bb1c511a3462a0fb239a75f030d4f274` completed successfully.
+- Latest CI before the current fixes failed because an obsolete static assertion still expected the pre-transaction recovery implementation. The assertion was replaced with checks for the transactional RPC; the corrected workflow is running on the current branch head.
 - CI covers dependency installation, static assertions, auth cryptography tests, and production build only; it does not connect to the live Supabase project or run browser end-to-end tests.
 - Pull Request #1 remains open and draft. The migration branch is not the production branch.
 - Do not describe this migration as complete until the staging integration and data reconciliation gates pass.
