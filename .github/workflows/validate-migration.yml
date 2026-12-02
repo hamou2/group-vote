@@ -130,6 +130,7 @@ jobs:
           grep -Fq "(!p.group||p.group===group)" "$polls"
           grep -Fq "if(p.group&&p.group!==group)return json({error:'غير مصرح.'},403);" "$polls"
           grep -Fq "expired=people.filter(p=>(!p.group||p.group===g)" "$data"
+          grep -Fq "pmap[r.poll_id]&&(!pmap[r.poll_id].group||pmap[r.poll_id].group===g)" "$data"
       - name: Test legacy-compatible auth cryptography
         run: npm run test:auth
       - name: Run production build
