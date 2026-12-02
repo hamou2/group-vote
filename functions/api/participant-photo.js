@@ -50,6 +50,10 @@ async function participantForToken(env, token) {
 
 export async function onRequestPost({ request, env }) {
   try {
+    const contentLength = Number(request.headers.get('content-length') || 0);
+    if (contentLength > MAX_PHOTO_BYTES + 64 * 1024) {
+      return json({ error: 'حجم الصورة أكبر من 5 ميجا.' }, 413);
+    }
     const form = await request.formData();
     const token = form.get('token');
     const file = form.get('file');
@@ -66,6 +70,27 @@ export async function onRequestPost({ request, env }) {
 
     const base = String(env.SUPABASE_URL || '').replace(/\/+$/, '');
     const key = String(env.SUPABASE_SERVICE_ROLE_KEY || '');
+    const cutoff = new Date(Date.now() - 30_000).toISOString();
+    const rateQuery = new URLSearchParams({
+      id: `eq.${participant.id}`,
+      or: `(last_photo_upload_at.is.null,last_photo_upload_at.lt.${cutoff})`,
+    });
+    const rateLimit = await fetch(`${base}/rest/v1/participants?${rateQuery}`, {
+      method: 'PATCH',
+      headers: {
+        apikey: key,
+        Authorization: `Bearer ${key}`,
+        'content-type': 'application/json',
+        Prefer: 'return=representation',
+      },
+      body: JSON.stringify({ last_photo_upload_at: new Date().toISOString() }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!rateLimit.ok) throw new Error('Participant photo rate-limit update failed.');
+    const allowed = await rateLimit.json();
+    if (!Array.isArray(allowed) || !allowed.length) {
+      return json({ error: 'استنى نصف دقيقة قبل رفع صورة تانية.' }, 429);
+    }
     const objectPath = `photos/${crypto.randomUUID()}.${type.extension}`;
     const upload = await fetch(`${base}/storage/v1/object/participant-photos/${objectPath}`, {
       method: 'POST',
