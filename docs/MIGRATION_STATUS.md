@@ -1,43 +1,32 @@
 # Base44 to Cloudflare Pages + Supabase migration
 
-## Repository assessment
+## Current branch
+`migration/base44-to-cloudflare-supabase`
 
-The application source is present at the repository root. The current app is still Base44-backed.
+## Completed in this branch
+- Added Cloudflare Pages `wrangler.toml`.
+- Added safe browser environment template `.env.example`.
+- Added `@supabase/supabase-js`.
+- Added `src/lib/supabase.js` as a client bootstrap; it is intentionally not wired into the live app yet.
+- Added `supabase/migrations/0002_initial_schema.sql` for all Base44 entity families: admin accounts/sessions/audit logs/password requests, participants/sessions, polls/departments/reservations, group settings, and roster data.
+- The schema preserves Base44 IDs as TEXT and enables RLS with no browser policies by default. It does not copy, update, or delete existing data.
 
-Confirmed from source:
-- `vite.config.js` imports and configures `@base44/vite-plugin`.
-- `src/api/base44Client.js` creates the Base44 SDK client.
-- `src/lib/AuthContext.jsx` calls Base44 app settings and Base44 auth.
-- `src/lib/api.js` invokes Base44 functions for participant auth, reservations, admin, polls, and roster.
-- `base44/functions/participantReserve/entry.ts` forwards participant reservation requests to the Supabase RPC, but still uses Base44 for participant session validation and poll/department reads.
-- `base44/functions/participantAuth/entry.ts` still creates and validates participant accounts/sessions in Base44, then mirrors participant session hashes into Supabase.
+## Confirmed remaining Base44 dependencies
+- `vite.config.js` still loads `@base44/vite-plugin`.
+- `src/api/base44Client.js` still creates the Base44 SDK client.
+- `src/lib/AuthContext.jsx` still uses Base44 public settings and user auth.
+- `src/lib/api.js` still invokes Base44 functions for participant auth, poll state, reservations, admin, and roster.
+- Base44 server functions still implement admin and participant business logic. The participant reservation function calls the Supabase RPC, but still validates participants through Base44 and reads poll/department metadata from Base44.
 
-## Important: migration is not complete
+## Not yet migrated
+- Participant registration, login, recovery, session restore, profile updates and account deletion.
+- Admin authentication, session handling, permissions, password requests, audit and login logs.
+- Poll, department and group-setting administration.
+- Roster management and generation.
+- Poll-state reads and Supabase Realtime subscriptions.
+- Frontend API/context rewiring and removal of Base44 SDK/plugin dependencies.
 
-Do not deploy this branch as the production replacement yet. The browser app still depends on Base44 SDK/functions and Base44 auth. Cloudflare Pages static hosting alone will not provide those backend functions.
+## Safety / deployment
+Do not switch production traffic or delete Base44 data yet. The app is not a Base44-free replacement until all remaining functions and frontend calls are migrated and a clean production build passes.
 
-## Target architecture
-
-- Cloudflare Pages: Vite frontend hosting.
-- Supabase: database, Auth, Realtime, and server-side RPC/Edge Functions.
-- GitHub: source control and migration history.
-
-## Migration sequence
-
-1. Inventory every Base44 entity, function, and frontend call.
-2. Create/verify Supabase schema and RLS policies without dropping or overwriting existing data.
-3. Migrate participant and admin authentication, preserving account recovery and role/group rules.
-4. Move participant registration, restore, recovery, profile, and account deletion flows to Supabase.
-5. Move admin login, permissions, poll management, participant management, audit logs, and roster workflows.
-6. Move poll state reads and subscriptions to Supabase Realtime.
-7. Keep the existing atomic `participant_reserve` RPC as the sole participant reservation writer; verify its authorization and return contract.
-8. Replace Base44 SDK imports/functions in the frontend and remove the Base44 Vite plugin only after all dependencies are migrated.
-9. Run production build and targeted security/data-integrity checks.
-10. Configure Cloudflare Pages environment variables and deploy a preview before changing the production domain.
-
-## Security rules
-
-- Never expose the Supabase service-role key in browser code or any `VITE_*` variable.
-- Use the anon/publishable key in the browser with strict RLS.
-- Put privileged writes behind verified RPCs or Supabase Edge Functions.
-- Do not delete or mutate legacy Base44 data during the migration until reconciliation and rollback plans are approved.
+Never put the Supabase service-role key in browser code or a `VITE_*` variable. Browser code must use the anon/publishable key with explicit RLS policies. Privileged writes belong in verified RPCs or Edge Functions.
