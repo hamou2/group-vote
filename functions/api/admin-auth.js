@@ -169,6 +169,73 @@ export async function onRequestPost({ request, env }) {
       }
       return json({ ok: true });
     }
+
+    if (action === 'passwordStatus') {
+      const admin = await getAdmin(env, body.token);
+      if (!admin) return json({ error: 'انتهت الجلسة، سجّل دخول من جديد.' }, 401);
+      const history = await rows(env, 'admin_password_requests', params({ select: '*', admin_id: `eq.${admin.id}`, order: 'requested_at.desc', limit: '5' }));
+      return json({ is_owner: String(admin.group || OWNER_GROUP) === OWNER_GROUP, username: admin.username || '', requests: history.map(x => ({ id:x.id,status:x.status,new_username:x.new_username||'',password_change:x.password_change===true,requested_at:x.requested_at||'',decided_at:x.decided_at||'',decided_by:x.decided_by||'' })) });
+    }
+    if (action === 'passwordRequest') {
+      const admin = await getAdmin(env, body.token);
+      if (!admin) return json({ error: 'انتهت الجلسة، سجّل دخول من جديد.' }, 401);
+      if (String(admin.group || OWNER_GROUP) === OWNER_GROUP) return json({ error: 'حساب مسؤول 3B مش بيغيّر كلمة السر من هنا.' }, 400);
+      const current=String(body.current_password||''), next=String(body.new_password||''), wanted=String(body.new_username||'').trim();
+      if (!await verifyPassword(current,admin.salt,admin.password_hash)) return json({error:'كلمة المرور الحالية غير صحيحة.'},400);
+      const usernameChanged=!!wanted&&wanted!==admin.username,passwordChanged=!!next;
+      if(!usernameChanged&&!passwordChanged)return json({error:'غيّر اسم المستخدم أو كلمة السر الأول.'},400);
+      if(usernameChanged){
+        if(wanted.length<3||wanted.length>24||!/^[A-Za-z0-9._-]+$/.test(wanted))return json({error:'اسم المستخدم لازم يكون 3–24 حرفًا بالإنجليزي والأرقام والنقاط والشرطة فقط.'},400);
+        const taken=(await rows(env,'admin_users',params({select:'id',username:`eq.${wanted}`,limit:'1'})))[0];
+        if(taken&&taken.id!==admin.id)return json({error:'اسم المستخدم ده مستخدم بالفعل.'},400);
+      }
+      if(passwordChanged&&(next.length<6||next===current))return json({error:'كلمة المرور الجديدة لازم تكون 6 أحرف على الأقل وتختلف عن الحالية.'},400);
+      const pending=(await rows(env,'admin_password_requests',params({select:'id',admin_id:`eq.${admin.id}`,status:'eq.pending',limit:'1'})))[0];
+      if(pending)return json({error:'عندك طلب مستني موافقة مسؤول 3B بالفعل.'},409);
+      const hashed=passwordChanged?await hashPassword(next):{salt:'',hash:''},at=new Date().toISOString();
+      await db(env,'admin_password_requests','POST','',{id:crypto.randomUUID(),admin_id:admin.id,admin_username:admin.username,group:admin.group||OWNER_GROUP,status:'pending',new_username:usernameChanged?wanted:'',password_change:passwordChanged,password_hash:hashed.hash,salt:hashed.salt,requested_at:at,decided_at:'',decided_by:''});
+      await audit(env,admin,'password_change_requested',admin.id,'طلب تغيير بيانات الدخول');
+      return json({requested:true,requested_at:at});
+    }
+    if (action === 'passwordRequests') {
+      const admin=await getAdmin(env,body.token);
+      if(!admin)return json({error:'انتهت الجلسة، سجّل دخول من جديد.'},401);
+      if(String(admin.group||OWNER_GROUP)!==OWNER_GROUP)return json({error:'الموافقة على طلبات بيانات الدخول لمسؤول 3B فقط.'},403);
+      const all=await rows(env,'admin_password_requests',params({select:'*',order:'requested_at.desc',limit:'100'}));
+      const map=x=>({id:x.id,username:x.admin_username||'',group:x.group||'',new_username:x.new_username||'',password_change:x.password_change===true,status:x.status,requested_at:x.requested_at||'',decided_at:x.decided_at||'',decided_by:x.decided_by||''});
+      return json({pending:all.filter(x=>x.status==='pending').map(map),decided:all.filter(x=>x.status!=='pending').slice(0,20).map(map)});
+    }
+    if (action === 'passwordDecision') {
+      const admin=await getAdmin(env,body.token);
+      if(!admin)return json({error:'انتهت الجلسة، سجّل دخول من جديد.'},401);
+      if(String(admin.group||OWNER_GROUP)!==OWNER_GROUP)return json({error:'الموافقة لمسؤول 3B فقط.'},403);
+      const req=(await rows(env,'admin_password_requests',params({select:'*',id:`eq.${String(body.request_id||'')}`,limit:'1'})))[0];
+      if(!req)return json({error:'الطلب مش موجود.'},404);
+      if(req.status!=='pending')return json({error:'الطلب ده اتحسم بالفعل.'},400);
+      const approve=body.approve===true;
+      if(approve){
+        const updates={failed_attempts:0,locked_until_ms:0};
+        if(req.new_username){
+          const taken=(await rows(env,'admin_users',params({select:'id',username:`eq.${req.new_username}`,limit:'1'})))[0];
+          if(taken&&taken.id!==req.admin_id)return json({error:'اسم المستخدم الجديد محجوز لحساب تاني.'},400);
+          updates.username=req.new_username;
+        }
+        if(req.password_change&&req.password_hash){updates.password_hash=req.password_hash;updates.salt=req.salt;}
+        await db(env,'admin_users','PATCH',params({id:`eq.${req.admin_id}`}),updates);
+        if(req.password_change)await db(env,'admin_sessions','DELETE',params({admin_id:`eq.${req.admin_id}`}));
+      }
+      const at=new Date().toISOString();
+      await db(env,'admin_password_requests','PATCH',params({id:`eq.${req.id}`}),{status:approve?'approved':'rejected',decided_at:at,decided_by:admin.username||'',password_hash:'',salt:''});
+      await audit(env,admin,approve?'password_change_approved':'password_change_rejected',req.admin_id,approve?'موافقة على طلب بيانات الدخول':'رفض طلب بيانات الدخول');
+      return json({ok:true,status:approve?'approved':'rejected',decided_at:at});
+    }
+    if (action === 'loginLog') {
+      const admin=await getAdmin(env,body.token);
+      if(!admin)return json({error:'انتهت الجلسة، سجّل دخول من جديد.'},401);
+      const logs=await rows(env,'admin_login_logs',params({select:'*',admin_id:`eq.${admin.id}`,order:'at_iso.desc',limit:'200'}));
+      const last=logs.find(x=>x.success===true)||null;
+      return json({admins:[{id:admin.id,username:admin.username||'',group:admin.group||OWNER_GROUP,last_login_at:last?.at_iso||'',last_device:last?.device||'',last_location:last?.location||''}],entries:logs.slice(0,60).map(x=>({id:x.id,username:x.admin_username||'',group:x.group||'',success:x.success===true,at_iso:x.at_iso||'',device:x.device||'',location:x.location||'',note:x.note||''}))});
+    }
     return json({ error: 'طلب غير معروف.' }, 400);
   } catch (error) {
     console.error('Admin auth endpoint failed', error);
