@@ -95,7 +95,7 @@ jobs:
       - name: Verify migration sequence is complete
         shell: bash
         run: |
-          for n in 0002 0003 0004 0005 0006 0007 0008 0009 0010 0011 0012 0013; do
+          for n in 0002 0003 0004 0005 0006 0007 0008 0009 0010 0011 0012 0013 0014; do
             count=$(find supabase/migrations -maxdepth 1 -type f -name "${n}_*.sql" | wc -l)
             test "$count" -eq 1 || { echo "Expected exactly one migration beginning with $n"; exit 1; }
           done
