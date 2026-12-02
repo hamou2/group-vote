@@ -159,7 +159,7 @@ jobs:
           endpoint="functions/api/roster.js"
           generate="functions/api/roster-generate.js"
           grep -Fq "if(s.status==='approved')return json({error:'الجدول معتمد ومقفول. رجّعه لمسودة الأول لو محتاج تعدّل.'},400);" "$endpoint"
-          grep -Fq "if(s.status==='approved')return json({error:'الجدول معتمد ومقفول.'},400);" "$generate"
+          grep -Fq "if(schedule.status==='approved')return json({error:'الجدول معتمد ومقفول.'},400);" "$generate"
       - name: Verify approved roster immutability at the database boundary
         shell: bash
         run: |
