@@ -1,4 +1,4 @@
-import { hashPassword, normalizeCode as normalizeCryptoCode, randomPersonalCode, randomRecoveryCode, randomToken, sha256Hex, verifyPassword } from '../_shared/crypto.js';
+import { hashPassword, randomPersonalCode, randomRecoveryCode, randomToken, sha256Hex, verifyPassword } from '../_shared/crypto.js';
 
 const SESSION_TTL_MS = 365 * 24 * 60 * 60 * 1000;
 const json = (body, status = 200) => new Response(JSON.stringify(body), {
