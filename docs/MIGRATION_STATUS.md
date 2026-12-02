@@ -3,7 +3,7 @@
 ## Current checkpoint
 - Migration branch: `migration/base44-to-cloudflare-supabase`
 - Pull request: #1 (open; not merged into `main`).
-- Latest changes include authenticated participant-photo uploads, transactional participant recovery, atomic admin lockout and auth throttling, stricter legacy admin group isolation, reservation group enforcement, database-level department capacity guards, and database-level approved-roster immutability.
+- Latest changes include authenticated participant-photo uploads, transactional participant recovery, atomic admin lockout and auth throttling, stricter legacy admin group isolation, reservation group enforcement, database-level department capacity guards, database-level approved-roster immutability, and a dashboard recent-activity fix that retains participant group data for authorization filtering.
 - GitHub Actions validates the migration branch on every push and pull request.
 - CI runs dependency installation, static migration/security assertions, participant-auth crypto tests, and `npm run build`. It does not connect to the live Supabase project or run browser end-to-end tests.
 
