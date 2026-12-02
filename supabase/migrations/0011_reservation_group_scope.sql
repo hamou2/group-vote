@@ -41,7 +41,7 @@ $function$;
 
 drop trigger if exists reservations_enforce_group_scope on public.reservations;
 create trigger reservations_enforce_group_scope
-before insert or update of poll_id, participant_id, is_admin
+before insert or update
 on public.reservations
 for each row execute function public.enforce_reservation_group_scope();
 
