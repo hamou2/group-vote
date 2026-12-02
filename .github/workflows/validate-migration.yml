@@ -93,7 +93,7 @@ jobs:
       - name: Verify migration sequence is complete
         shell: bash
         run: |
-          for n in 0002 0003 0004 0005 0006 0007 0008 0009 0010; do
+          for n in 0002 0003 0004 0005 0006 0007 0008 0009 0010 0011 0012; do
             count=$(find supabase/migrations -maxdepth 1 -type f -name "${n}_*.sql" | wc -l)
             test "$count" -eq 1 || { echo "Expected exactly one migration beginning with $n"; exit 1; }
           done
@@ -142,6 +142,17 @@ jobs:
           grep -Fq "if(!canManagePoll(p,admin,group))" "$polls"
           grep -Fq "participantVisible=(p,g)=>p.group?p.group===g:g==='3B'" "$data"
           grep -Fq "const canManagePoll=(poll,admin,group)=>poll.group?poll.group===group:(group==='3B'||poll.admin_id===admin.id);" "$polls"
+      - name: Verify reservation group isolation and capacity serialization
+        shell: bash
+        run: |
+          group_migration="supabase/migrations/0011_reservation_group_scope.sql"
+          capacity_migration="supabase/migrations/0012_department_capacity_guard.sql"
+          grep -Fq "create trigger reservations_enforce_group_scope" "$group_migration"
+          grep -Fq "Reservation blocked: poll group is not assigned" "$group_migration"
+          grep -Fq "v_participant_group is distinct from v_poll_group" "$group_migration"
+          grep -Fq "create trigger departments_guard_capacity" "$capacity_migration"
+          grep -Fq "for update" "$capacity_migration"
+          grep -Fq "Department capacity cannot be lower than its current reservations" "$capacity_migration"
       - name: Verify approved roster schedules cannot be edited
         shell: bash
         run: |
