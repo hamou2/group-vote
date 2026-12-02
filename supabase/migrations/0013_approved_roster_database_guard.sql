@@ -21,6 +21,13 @@ begin
       return new;
     end if;
 
+    if old.deleted_at is not null
+       and new.deleted_at is null
+       and (to_jsonb(new) - 'deleted_at' - 'deleted_by') =
+           (to_jsonb(old) - 'deleted_at' - 'deleted_by') then
+      return new;
+    end if;
+
     raise exception 'Approved roster is immutable; reopen it before editing';
   end if;
 
