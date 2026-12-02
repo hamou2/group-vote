@@ -23,7 +23,7 @@ This checklist reflects the migration branch at the current checkpoint. A succes
 
 ## Admin authentication and authorization — remaining work
 - Preserve admin IDs, group scopes, password hashes/salts, lockout state, password-change flags, active sessions, password requests, and audit/login logs.
-- Review every admin action for server-side authorization and group scoping, including group 3B owner-only actions.
+- Admin dashboard counts and recent reservations, participant reservation history, and poll list/detail responses are now filtered to the authenticated admin's group (with legacy ungrouped records retained for compatibility); CI checks these boundaries. Continue reviewing every admin action, including group 3B owner-only actions, against staging.
 - Test lockout, password change/reset, session revocation, password requests, and audit logging against staging data.
 - Admin failed-login attempts now increment and trigger lockout through the transactional Supabase RPC in migration `0008_atomic_admin_login_lockout.sql`, preventing concurrent requests from losing increments. Verify this under staging load.
 
@@ -39,7 +39,7 @@ This checklist reflects the migration branch at the current checkpoint. A succes
 - Admin: login, group permissions, owner-only actions, password requests, lockout, audit history, and session revocation.
 - Polls: create/edit/publish/close, visibility, group restrictions, realtime updates, and result display.
 - Reservations: create/change, admin seats, full capacity, duplicate requests, concurrent requests, and atomic capacity enforcement.
-- Rosters: create/edit/copy, settings, people, wishes, generation, validation, approval/reopen, export, delete/restore/purge.
+- Approved roster schedules are now locked against edits to settings, people, schedule cells, and regeneration until explicitly reopened; CI checks the settings and generation guards. Rosters: create/edit/copy, settings, people, wishes, generation, validation, approval/reopen, export, delete/restore/purge.
 - Storage: authenticated upload, MIME/signature/size checks, cooldown, public read behavior, and photo cleanup.
 - Realtime: event filtering, anonymous read exposure, reconnection, and polling fallback.
 
@@ -53,7 +53,7 @@ Do not switch the production domain, merge the migration branch, delete Base44 d
 6. The owner explicitly approves the production cutover.
 
 ## Current release status
-- Latest CI before the current fixes failed because an obsolete static assertion still expected the pre-transaction recovery implementation. The assertion was replaced with checks for the transactional RPC; the corrected workflow is running on the current branch head.
+- The previous migration checkpoint passed CI. Subsequent changes add admin group isolation and approved-roster immutability checks; CI is running on the latest branch head.
 - CI covers dependency installation, static assertions, auth cryptography tests, and production build only; it does not connect to the live Supabase project or run browser end-to-end tests.
 - Pull Request #1 remains open and draft. The migration branch is not the production branch.
 - Do not describe this migration as complete until the staging integration and data reconciliation gates pass.
