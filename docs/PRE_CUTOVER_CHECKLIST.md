@@ -31,7 +31,8 @@ This checklist reflects the migration branch at the current checkpoint. A succes
 
 ## Data and schema migration — remaining work
 - Compare every Supabase table and column with the actual Base44 entities and all fields read/written by the UI and server endpoints.
-- Export and import source data without modifying Base44 production records.
+- A Base44 CSV export is now available; preserve its original IDs, timestamps, soft-delete state, and metadata columns (`created_date`, `updated_date`, `created_by_id`, `is_sample`). No import has been performed.
+- Import source data without modifying Base44 production records.
 - Preserve IDs, timestamps, soft-delete markers, session expiry, group scopes, and relationships.
 - Reconcile row counts and ID-level checksums for admins, participants, sessions, polls, departments, reservations, group settings, roster schedules, roster settings, roster people, and roster wishes.
 - Verify uniqueness constraints and foreign-key-like relationships do not reject valid legacy records.
