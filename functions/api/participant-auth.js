@@ -113,6 +113,16 @@ async function updateProfile(env, body) {
   await writeRows(env,'participant_sessions','DELETE',sh.toString(),{});
   return {body:{participant:ownProfile(updated)},status:200};
 }
+async function logoutParticipant(env, body) {
+  const token = String(body.token || '');
+  const p = await authenticatedParticipant(env, token);
+  if (!p) return { body: { ok: true }, status: 200 };
+  const tokenHash = await sha256Hex(token);
+  const query = new URLSearchParams({ token_hash: `eq.${tokenHash}` });
+  await writeRows(env, 'participant_sessions', 'DELETE', query.toString(), {});
+  return { body: { ok: true }, status: 200 };
+}
+
 async function deleteAccount(env, body) {
   const p=await authenticatedParticipant(env,body.token);
   if(!p)return {body:{error:'انتهت الجلسة، سجّل بياناتك من جديد.'},status:401};
@@ -282,6 +292,7 @@ export async function onRequestPost({ request, env }) {
     if (body.action === 'updateProfile') {
       const result = await updateProfile(env, body); return json(result.body, result.status);
     }
+    if (body.action === 'logout') { const result = await logoutParticipant(env, body); return json(result.body, result.status); }
     if (body.action === 'deleteAccount') {
       const result = await deleteAccount(env, body); return json(result.body, result.status);
     }
