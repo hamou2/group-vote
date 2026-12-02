@@ -1,4 +1,4 @@
-import { randomRecoveryCode, randomToken, sha256Hex, verifyPassword } from '../_shared/crypto.js';
+import { hashPassword, normalizeCode as normalizeCryptoCode, randomPersonalCode, randomRecoveryCode, randomToken, sha256Hex, verifyPassword } from '../_shared/crypto.js';
 
 const SESSION_TTL_MS = 365 * 24 * 60 * 60 * 1000;
 const json = (body, status = 200) => new Response(JSON.stringify(body), {
@@ -129,6 +129,43 @@ async function deleteAccount(env, body) {
 function normalizeCode(value) {
   return String(value || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
 }
+
+async function registerParticipant(env, body) {
+  const name=cleanName(body.full_name);
+  if(name.error)return {body:{error:name.error},status:400};
+  const gender=String(body.gender||'');
+  if(!['male','female'].includes(gender))return {body:{error:'اختر النوع أولاً.'},status:400};
+  const group=String(body.group||'').trim().toUpperCase();
+  if(!GROUPS.includes(group))return {body:{error:'اختر مجموعتك أولاً.'},status:400};
+  const settingsQ=new URLSearchParams({select:'*',group:`eq.${group}`,limit:'1'});
+  const setting=(await readRows(env,'group_settings',settingsQ.toString()))[0];
+  if(setting && setting.registration_open===false)return {body:{error:`التسجيل في جروب ${group} مقفول حاليًا. كلّم مسؤول جروبك لو محتاج حساب.`},status:403};
+  const expected=normalizeCode(setting?.join_code);
+  if(expected && normalizeCode(body.group_code)!==expected)
+    return {body:{error:body.group_code?'كود دخول الجروب غير صحيح. راجع الكود مع مسؤول جروبك.':`اكتب كود دخول جروب ${group} اللي خدته من المسؤول.`},status:body.group_code?403:400};
+  const photo=String(body.photo_url||'').trim();
+  if(photo && (!/^https?:\/\/[^\s]+$/i.test(photo)||photo.length>600))return {body:{error:'رابط الصورة غير صالح.'},status:400};
+  const password=body.password==null||body.password===''?'':String(body.password);
+  if(password.length>64 || (password && password.length<4))return {body:{error:password.length<4?'كلمة السر قصيرة، اكتب 4 حروف على الأقل.':'كلمة السر طويلة جدًا.'},status:400};
+  const peopleQ=new URLSearchParams({select:'id,full_name',deleted_at:'is.null',limit:'1000'});
+  const people=await readRows(env,'participants',peopleQ.toString());
+  if(people.some(p=>String(p.full_name||'').trim().replace(/\s+/g,' ').toLowerCase()===name.name.toLowerCase()))
+    return {body:{error:'الاسم ده مسجل بالفعل. لو ده حسابك، ادخل بكود الاستعادة أو كلمة السر بدل ما تعمل تسجيل جديد.'},status:409};
+  const recoveryCode=randomRecoveryCode(), personalCode=randomPersonalCode();
+  const participant={
+    id:crypto.randomUUID(),full_name:name.name,gender,group,photo_url:photo,
+    personal_code:personalCode,recovery_code:recoveryCode,last_seen_at:new Date().toISOString()
+  };
+  if(password){const hashed=await hashPassword(password);participant.password_salt=hashed.salt;participant.password_hash=hashed.hash;}
+  const created=(await writeRows(env,'participants','POST','',participant))[0];
+  const token=randomToken(32);
+  await writeRows(env,'participant_sessions','POST','',{
+    id:crypto.randomUUID(),participant_id:created.id,token_hash:await sha256Hex(token),
+    recovery_code_hash:await sha256Hex(normalizeCode(recoveryCode)),expires_at_ms:Date.now()+SESSION_TTL_MS
+  });
+  return {body:{token,recovery_code:recoveryCode,participant:ownProfile({...created,recovery_code:recoveryCode,personal_code:personalCode})},status:200};
+}
+
 async function recoverAccount(env, body) {
   const code=normalizeCode(body.recovery_code);
   if(code.length<6)return {body:{error:'كود الاستعادة غير صحيح.'},status:400};
@@ -232,6 +269,7 @@ async function loginWithPassword(env, body) {
 export async function onRequestPost({ request, env }) {
   try {
     const body = await request.json().catch(() => ({}));
+    if (body.action === 'register') { const result=await registerParticipant(env,body); return json(result.body,result.status); }
     if (body.action === 'recover') { const result=await recoverAccount(env,body); return json(result.body,result.status); }
     if (body.action === 'rotateRecovery') { const result=await rotateRecovery(env,body); return json(result.body,result.status); }
     if (body.action === 'loginWithPassword') {
