@@ -90,6 +90,19 @@ jobs:
             echo "Non-transactional recovery flow remains."
             exit 1
           fi
+      - name: Verify atomic admin login lockout
+        shell: bash
+        run: |
+          migration="supabase/migrations/0008_atomic_admin_login_lockout.sql"
+          endpoint="functions/api/admin-auth.js"
+          grep -Fq "create or replace function public.record_admin_failed_login" "$migration"
+          grep -Fq "update public.admin_users" "$migration"
+          grep -Fq "grant execute on function public.record_admin_failed_login" "$migration"
+          grep -Fq "/rest/v1/rpc/record_admin_failed_login" "$endpoint"
+          if grep -Fq "const failed = (Number(admin.failed_attempts)" "$endpoint"; then
+            echo "Non-atomic admin lockout counter remains."
+            exit 1
+          fi
       - name: Test legacy-compatible auth cryptography
         run: npm run test:auth
       - name: Run production build
