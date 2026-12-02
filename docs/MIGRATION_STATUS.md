@@ -3,9 +3,9 @@
 ## Current checkpoint
 - Migration branch: `migration/base44-to-cloudflare-supabase`
 - Pull request: #1 (open; not merged into `main`).
-- Latest verified branch commit at this checkpoint: `50bd8e0e7349cc4c75c7dc4291e375cad97d1a0d`.
-- GitHub Actions build workflow: successful on this commit.
-- The workflow runs dependency installation, static migration/security assertions, participant-auth crypto tests, and `npm run build`. It does not connect to the live Supabase project or run browser end-to-end tests.
+- Latest changes include an authenticated participant-photo upload endpoint and a fix that keeps participant sessions valid after profile edits.
+- GitHub Actions validates the migration branch on every push and pull request.
+- CI runs dependency installation, static migration/security assertions, participant-auth crypto tests, and `npm run build`. It does not connect to the live Supabase project or run browser end-to-end tests.
 
 ## Present in the migration branch
 - Cloudflare Pages configuration and API endpoints for health, participant authentication, admin authentication/data/polls, poll state, reservation, roster management, and roster generation.
@@ -16,7 +16,7 @@
 
 ## Important limits — not yet proven complete
 - A green CI build proves the source compiles and the configured checks pass; it does not prove the live Supabase schema matches every Base44 entity or that all admin, participant, poll, reservation, and roster workflows behave correctly against production data.
-- The photo-storage migration creates a public bucket and a broad anonymous insert policy for `photos/*`. Before production use, add abuse protection and verify the frontend upload path and ownership/cleanup behavior.
+- Participant photo uploads now pass through a Cloudflare endpoint that verifies the participant session, checks file size, MIME type, and file signature, then uploads with the server-side key. Migration `0006` removes the earlier anonymous insert policy. The bucket remains publicly readable by design; verify deletion/cleanup behavior and add operational abuse monitoring before production.
 - The realtime migration publishes minimal poll-change events. Confirm the client subscription, group/poll authorization, event filtering, and reconnection behavior in a deployed preview before relying on it.
 - The existing participant/admin authentication uses application-managed session tables and server endpoints. Do not describe this as a completed migration to Supabase Auth without a separate verified implementation.
 - Verify every SQL migration against the actual Supabase project before applying it. Never expose `SUPABASE_SERVICE_ROLE_KEY` to browser code or any `VITE_*` variable.
@@ -37,7 +37,7 @@ Never put the service-role key in a `VITE_*` variable.
 1. Inspect and apply the SQL migrations to the intended Supabase project; verify table/column compatibility with all Base44 entities.
 2. Deploy the migration branch to Cloudflare Pages Preview and verify `GET /api/health`.
 3. Run end-to-end tests for participant registration/login/session restore/logout/profile deletion, admin login/permissions, poll lifecycle, reservation/change/full-capacity/concurrent requests, and all roster create/edit/copy/generate/approve/restore flows.
-4. Verify photo upload restrictions and realtime authorization/filtering in the deployed environment.
+4. Verify authenticated photo uploads, public photo reads, photo cleanup, and realtime authorization/filtering in the deployed environment.
 5. Import and reconcile real data, preserving IDs and counts; compare admins, participants, sessions, polls, departments, reservations, and roster records.
 6. Only after all gates pass, merge the PR and configure Cloudflare Pages production deployment from `main`. Keep Base44 available as rollback until production verification is complete.
 
