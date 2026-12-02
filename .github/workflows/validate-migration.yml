@@ -129,7 +129,12 @@ jobs:
         run: |
           data="functions/api/admin-data.js"
           polls="functions/api/admin-polls.js"
-          grep -Fq "scopedRecent=recent.filter(r=>visible.some(p=>p.id===r.poll_id))" "$data"
+          grep -Fq "const visiblePollIds=visible.map(p=>p.id)" "$data"
+          grep -Fq "poll_id:\`in.(\${visiblePollIds.join(',')})\`" "$data"
+          if grep -Fq "order:'reserved_at_ms.desc',limit:'10'}))]);" "$data"; then
+            echo "Dashboard must scope reservations before applying the recent-items limit."
+            exit 1
+          fi
           grep -Fq "participantVisible=(p,g)=>p.group?p.group===g:g==='3B'" "$data"
           grep -Fq "select:'id,group,deleted_at'" "$data"
           grep -Fq "const canManagePoll=(poll,admin,group)=>poll.group?poll.group===group:(group==='3B'||poll.admin_id===admin.id);" "$polls"
