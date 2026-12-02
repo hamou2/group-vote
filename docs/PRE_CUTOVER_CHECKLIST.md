@@ -8,7 +8,7 @@ This checklist reflects the migration branch at the current checkpoint. A succes
 - `src/hooks/usePollState.js` subscribes to Supabase Realtime changes on `poll_change_events` and falls back to periodic refresh.
 - Cloudflare Functions exist for participant auth, admin auth/data/polls, poll state, reservation, roster management, roster generation, health, and participant photo upload.
 - The participant-auth endpoint contains handlers for registration, password login, recovery-code login, recovery-code rotation, session restore, profile update, logout, and account deletion. Their live Supabase behavior and legacy-data compatibility still require staging end-to-end verification.
-- Supabase SQL migrations define the initial schema, atomic reservation RPC, poll-change events, photo bucket and upload policy lockdown, transactional recovery-code use and rotation, atomic admin lockout, and participant-auth rate limiting (migrations `0002`–`0010`).
+- Supabase SQL migrations define the initial schema, atomic reservation RPC, poll-change events, photo bucket and upload policy lockdown, transactional recovery-code use and rotation, atomic admin lockout, participant-auth rate limiting, reservation group enforcement, and capacity-change serialization (migrations `0002`–`0012`).
 
 ## Participant authentication — remaining work
 - Confirm the frontend registration, recovery-code login, password recovery/reset, profile update, account deletion, and recovery-code rotation all have complete Cloudflare implementations and no hidden legacy Base44 path.
@@ -23,7 +23,7 @@ This checklist reflects the migration branch at the current checkpoint. A succes
 
 ## Admin authentication and authorization — remaining work
 - Preserve admin IDs, group scopes, password hashes/salts, lockout state, password-change flags, active sessions, password requests, and audit/login logs.
-- Admin dashboard counts and recent reservations, participant reservation history, and poll list/detail responses are now filtered to the authenticated admin's group (with legacy ungrouped records retained for compatibility); CI checks these boundaries. Continue reviewing every admin action, including group 3B owner-only actions, against staging.
+- Admin dashboard counts, participant lists/history, poll list/detail/export, and destructive actions now enforce group ownership. Legacy records without a group are visible/manageable only in the owner scope (group 3B) or by their recorded poll creator; ungrouped participant deletion/restoration is owner-scope only. CI checks these boundaries. Continue reviewing every admin action, including password requests and owner-only actions, against staging.
 - Test lockout, password change/reset, session revocation, password requests, and audit logging against staging data.
 - Admin failed-login attempts now increment and trigger lockout through the transactional Supabase RPC in migration `0008_atomic_admin_login_lockout.sql`, preventing concurrent requests from losing increments. Verify this under staging load.
 
@@ -38,7 +38,7 @@ This checklist reflects the migration branch at the current checkpoint. A succes
 - Participant: register, login, recovery, restore session, logout, profile edit, photo upload, account deletion, and recovery-code rotation.
 - Admin: login, group permissions, owner-only actions, password requests, lockout, audit history, and session revocation.
 - Polls: create/edit/publish/close, visibility, group restrictions, realtime updates, and result display.
-- Reservations: create/change, admin seats, full capacity, duplicate requests, concurrent requests, and atomic capacity enforcement.
+- Reservations: create/change, admin seats, full capacity, duplicate requests, concurrent requests, exact participant/poll group matching, and atomic capacity enforcement. Migration `0011` blocks cross-group and unscoped legacy bookings; migration `0012` serializes capacity reductions/deletions with the reservation RPC and rejects capacity below existing reservations.
 - Approved roster schedules are now locked against edits to settings, people, schedule cells, and regeneration until explicitly reopened; CI checks the settings and generation guards. Rosters: create/edit/copy, settings, people, wishes, generation, validation, approval/reopen, export, delete/restore/purge.
 - Storage: authenticated upload, MIME/signature/size checks, cooldown, public read behavior, and photo cleanup.
 - Realtime: event filtering, anonymous read exposure, reconnection, and polling fallback.
@@ -53,7 +53,7 @@ Do not switch the production domain, merge the migration branch, delete Base44 d
 6. The owner explicitly approves the production cutover.
 
 ## Current release status
-- The previous migration checkpoint passed CI. Subsequent changes add admin group isolation and approved-roster immutability checks; CI is running on the latest branch head.
+- The previous migration checkpoint passed CI. Subsequent changes add stricter legacy-record group isolation, reservation group enforcement, and database-level capacity guards; the latest CI run must be checked before treating these changes as validated.
 - CI covers dependency installation, static assertions, auth cryptography tests, and production build only; it does not connect to the live Supabase project or run browser end-to-end tests.
 - Pull Request #1 remains open and draft. The migration branch is not the production branch.
 - Do not describe this migration as complete until the staging integration and data reconciliation gates pass.
