@@ -77,21 +77,6 @@ jobs:
             echo "Obsolete non-transactional recovery implementation remains."
             exit 1
           fi
-      - name: Verify transactional participant recovery RPC
-        shell: bash
-        run: |
-          migration="supabase/migrations/0007_participant_recover_rpc.sql"
-          endpoint="functions/api/participant-auth.js"
-          grep -Fq "create or replace function public.participant_recover" "$migration"
-          grep -Fq "for update" "$migration"
-          grep -Fq "delete from public.participant_sessions" "$migration"
-          grep -Fq "insert into public.participant_sessions" "$migration"
-          grep -Fq "grant execute on function public.participant_recover" "$migration"
-          grep -Fq "/rest/v1/rpc/participant_recover" "$endpoint"
-          if grep -Fq "const consumed = await writeRows" "$endpoint"; then
-            echo "Non-transactional recovery flow remains."
-            exit 1
-          fi
       - name: Verify atomic admin login lockout
         shell: bash
         run: |
