@@ -1,6 +1,8 @@
 name: Validate migration branch
 
 on:
+  push:
+    branches: [migration/base44-to-cloudflare-supabase]
   pull_request:
     branches: [main]
 
