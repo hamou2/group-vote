@@ -136,6 +136,13 @@ jobs:
           grep -Fq "if(!canManagePoll(p,admin,group))return json({error:'غير مصرح.'},403);" "$polls"
           grep -Fq "expired=people.filter(p=>(p.group===g||(!p.group&&g==='3B'))" "$data"
           grep -Fq "pmap[r.poll_id]&&pollVisible(pmap[r.poll_id],a,g)" "$data"
+      - name: Verify poll detail authorization is scoped to the admin group
+        shell: bash
+        run: |
+          poll_state="functions/api/poll-state.js"
+          grep -Fq "const adminCanViewPoll=(a,p)=>" "$poll_state"
+          grep -Fq "adminView=adminCanViewPoll(av,p)" "$poll_state"
+          grep -Fq "select:'id,group'" "$poll_state"
       - name: Verify legacy records cannot cross admin group boundaries
         shell: bash
         run: |
