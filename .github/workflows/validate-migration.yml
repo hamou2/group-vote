@@ -45,6 +45,14 @@ jobs:
           grep -Fq "create table if not exists public.poll_change_events" "$migration"
           grep -Fq "alter publication supabase_realtime add table public.poll_change_events" "$migration"
           grep -Fq "create trigger reservations_emit_change_event" "$migration"
+      - name: Verify participant photo storage restrictions
+        shell: bash
+        run: |
+          migration="supabase/migrations/0005_participant_photo_storage.sql"
+          grep -Fq "'participant-photos'" "$migration"
+          grep -Fq "5242880" "$migration"
+          grep -Fq "to anon, authenticated" "$migration"
+          grep -Fq "name like 'photos/%'" "$migration"
       - name: Test legacy-compatible auth cryptography
         run: npm run test:auth
       - name: Run production build
