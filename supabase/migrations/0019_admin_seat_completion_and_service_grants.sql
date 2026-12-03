@@ -120,6 +120,4 @@ grant execute on function public.admin_manage_poll_seat(text, text, text, text, 
 to service_role;
 grant execute on function public.consume_participant_auth_attempt(text, numeric, numeric, integer)
 to service_role;
-grant execute on function public.participant_rotate_recovery(text, text, text, text)
-to service_role;
 notify pgrst, 'reload schema';
