@@ -22,6 +22,20 @@ export default function AdminTrash() {
     load();
   }, []);
 
+  const permanentlyDelete = async (row) => {
+    const confirmed = window.confirm(`هل أنت متأكد من حذف حساب «${row.full_name}» نهائيًا؟ لا يمكن التراجع عن هذا الإجراء.`);
+    if (!confirmed) return;
+    setBusyId(row.id);
+    setError('');
+    const data = await api.adminData('permanentDeleteParticipant', { participant_id: row.id });
+    setBusyId('');
+    if (data && data.permanently_deleted) {
+      setRows((prev) => prev.filter((item) => item.id !== row.id));
+    } else {
+      setError((data && data.error) || 'تعذّر حذف الحساب نهائيًا، جرّب تاني.');
+    }
+  };
+
   const restore = async (row) => {
     setBusyId(row.id);
     setError('');
@@ -104,6 +118,21 @@ export default function AdminTrash() {
                   <RotateCcw className="me-1.5 h-3.5 w-3.5" />
                 )}
                 استرجاع
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="rounded-full border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                disabled={busyId === row.id}
+                onClick={() => permanentlyDelete(row)}
+              >
+                {busyId === row.id ? (
+                  <Loader2 className="me-1.5 h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Trash2 className="me-1.5 h-3.5 w-3.5" />
+                )}
+                حذف نهائي
               </Button>
             </li>
           ))}
