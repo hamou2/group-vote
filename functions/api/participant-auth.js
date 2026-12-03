@@ -108,7 +108,7 @@ async function updateProfile(env, body) {
   if(people.some(x=>x.id!==p.id&&String(x.full_name||'').trim().replace(/\s+/g,' ').toLowerCase()===n.name.toLowerCase()))
     return {body:{error:'الاسم ده مستخدم في حساب تاني، اختار اسم مختلف.'},status:409};
   const q=new URLSearchParams({id:`eq.${p.id}`});
-  const updated=(await writeRows(env,'participants','PATCH',q.toString(),{full_name:n.name,gender,group,photo_url:photo,last_seen_at:new Date().toISOString()}))[0]||p;
+  const updated=(await writeRows(env,'participants','PATCH',q.toString(),{full_name:n.name,gender,group,photo_url:photo,updated_date:new Date().toISOString(),last_seen_at:new Date().toISOString()}))[0]||p;
   // Keep the active session valid after a profile edit. The client retains this
   // token; deleting its session here silently logs the participant out.
   return {body:{participant:ownProfile(updated)},status:200};
@@ -185,7 +185,8 @@ async function registerParticipant(env, body) {
   const recoveryCode=randomRecoveryCode(), personalCode=randomPersonalCode();
   const participant={
     id:crypto.randomUUID(),full_name:name.name,gender,group,photo_url:photo,
-    personal_code:personalCode,recovery_code:recoveryCode,last_seen_at:new Date().toISOString()
+    personal_code:personalCode,recovery_code:recoveryCode,
+    created_date:new Date().toISOString(),updated_date:new Date().toISOString(),last_seen_at:new Date().toISOString()
   };
   if(password){const hashed=await hashPassword(password);participant.password_salt=hashed.salt;participant.password_hash=hashed.hash;}
   const created=(await writeRows(env,'participants','POST','',participant))[0];
