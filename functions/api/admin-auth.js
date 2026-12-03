@@ -228,7 +228,7 @@ export async function onRequestPost({ request, env }) {
       if(pending)return json({error:'عندك طلب مستني موافقة مسؤول 3B بالفعل.'},409);
       const hashed=passwordChanged?await hashPassword(next):{salt:'',hash:''},at=new Date().toISOString();
       await db(env,'admin_password_requests','POST','',{id:crypto.randomUUID(),admin_id:admin.id,admin_username:admin.username,group:admin.group||'',status:'pending',new_username:usernameChanged?wanted:'',password_change:passwordChanged,password_hash:hashed.hash,salt:hashed.salt,requested_at:at,decided_at:'',decided_by:''});
-      await audit(env,admin,'password_change_requested',admin.id,'طلب تغيير بيانات الدخول');
+      await audit(env,admin,'password_change_requested','طلب تغيير بيانات الدخول');
       return json({requested:true,requested_at:at});
     }
     if (action === 'passwordRequests') {
