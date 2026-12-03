@@ -688,18 +688,34 @@ export default async function (req) {
         actual[String(item.day)] = counts;
       });
       await services.RosterSettings.update(settingsRow.id, { coverage: actual });
+      const savedSettings = await services.RosterSettings.get(settingsRow.id);
+      if (!savedSettings || JSON.stringify(savedSettings.coverage || {}) !== JSON.stringify(actual)) {
+        throw new Error('لم يتم تأكيد حفظ تغطية الجدول في قاعدة البيانات.');
+      }
     }
 
     const satisfaction = satisfactionMap({ schedule: table, people, settings, calendar });
     const overall = overallSatisfaction(satisfaction);
-
+    const generatedAt = new Date().toISOString();
     await services.RosterSchedule.update(scheduleId, {
       schedule: table,
       satisfaction,
       overall_satisfaction: overall,
-      generated_at: new Date().toISOString(),
+      generated_at: generatedAt,
       notes,
     });
+
+    // لا نعلن نجاح التوليد اعتمادًا على استجابة الكتابة فقط؛ نقرأ السجل مجددًا
+    // ونتأكد أن الجدول والتوقيت وصلا فعلًا إلى قاعدة البيانات.
+    const persisted = await services.RosterSchedule.get(scheduleId);
+    if (
+      !persisted ||
+      !persisted.generated_at ||
+      persisted.generated_at !== generatedAt ||
+      JSON.stringify(persisted.schedule || {}) !== JSON.stringify(table)
+    ) {
+      throw new Error('لم يتم تأكيد حفظ الجدول في قاعدة البيانات. لم يتم اعتبار التوليد ناجحًا.');
+    }
     await audit(
       services,
       admin,
