@@ -29,6 +29,8 @@ export default function ProfileFields({
   setPassword,
   onError,
   disabled,
+  deferPhotoUpload = false,
+  onPhotoFileSelected,
 }) {
   const fileRef = useRef(null);
   const [uploading, setUploading] = useState(false);
@@ -45,6 +47,10 @@ export default function ProfileFields({
     }
     if (file.size > 5 * 1024 * 1024) {
       if (onError) onError('حجم الصورة أكبر من 5 ميجا، اختار صورة أصغر.');
+      return;
+    }
+    if (deferPhotoUpload) {
+      if (onPhotoFileSelected) onPhotoFileSelected(file);
       return;
     }
     setUploading(true);
