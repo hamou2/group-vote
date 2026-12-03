@@ -70,8 +70,7 @@ export default function AdminTrash() {
       </div>
 
       <p className="rounded-2xl bg-secondary/70 px-3 py-2 text-[11px] leading-relaxed font-semibold text-secondary-foreground">
-        أي حساب بتحذفه بيتنقل هنا لمدة 30 يوم وتقدر ترجعه في أي وقت بالبيانات والحجوزات. بعد المدة
-        بيتحذف نهائيًا لوحده.
+        أي حساب بتحذفه بيتنقل هنا لمدة 30 يوم. تقدر ترجعه خلال المدة دي، أو تحذفه نهائيًا فورًا. الحذف النهائي لا يمكن التراجع عنه.
       </p>
 
       {error ? (
