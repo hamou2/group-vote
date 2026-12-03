@@ -167,7 +167,7 @@ jobs:
           grep -Fq "participantVisible=(p,g)=>normalizeGroup(p.group)?normalizeGroup(p.group)===normalizeGroup(g):normalizeGroup(g)==='3B'" "$data"
           grep -Fq "if(!pollVisible(p,a,g))" "$data"
           grep -Fq "if(!canManagePoll(p,admin,group))" "$polls"
-          grep -Fq "participantVisible=(p,g)=>p.group?p.group===g:g==='3B'" "$data"
+          grep -Fq "const normalizeGroup=value=>String(value||'').trim().toUpperCase().replace(/\\s+/g,'');" "$data"
           grep -Fq "const canManagePoll=(poll,admin,group)=>poll.group?poll.group===group:(group==='3B'||poll.admin_id===admin.id);" "$polls"
       - name: Verify reservation group isolation and capacity serialization
         shell: bash
