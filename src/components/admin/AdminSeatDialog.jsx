@@ -54,7 +54,7 @@ export default function AdminSeatDialog({ pollId, onChanged }) {
           const participants = rows.filter((row) => !row.is_admin).length;
           const hasSeat = rows.some((row) => row.is_admin);
           const capacity = Number(department.capacity) || 0;
-          const canReserve = capacity >= 2 && participants <= capacity - 1;
+          const canReserve = capacity > 0 && participants < capacity;
           const working = busy === department.id;
           return (
             <li key={department.id} className="rounded-2xl border border-border bg-card p-3">
@@ -104,8 +104,8 @@ export default function AdminSeatDialog({ pollId, onChanged }) {
                   ) : (
                     <Crown className="me-1.5 h-3.5 w-3.5" />
                   )}
-                  {capacity < 2
-                    ? 'السعة أقل من مقعدين'
+                  {capacity < 1
+                    ? 'السعة غير متاحة'
                     : canReserve
                       ? 'احجز مقعد المسؤول هنا'
                       : 'القسم اتملى'}
