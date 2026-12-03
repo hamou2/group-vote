@@ -139,6 +139,10 @@ export default function RosterPanel({ onSessionEnd }) {
     }
     setGenerating(false);
     if (!handle(res)) return;
+    if (!res.persisted || !res.generated_at || !res.schedule) {
+      setError('لم يؤكد الخادم حفظ الجدول في قاعدة البيانات. لم يتم اعتبار التوليد ناجحًا؛ حاول مرة أخرى أو راجع سجل الخدمة.');
+      return;
+    }
     if (locked.length && res.schedule) {
       const merged = JSON.parse(JSON.stringify(res.schedule));
       locked.forEach((key) => {
@@ -148,11 +152,15 @@ export default function RosterPanel({ onSessionEnd }) {
         if (value) merged[personId][day] = value;
         else delete merged[personId][day];
       });
-      await api.roster('saveSchedule', {
+      const lockedSave = await api.roster('saveSchedule', {
         schedule_id: activeId,
         schedule: merged,
         locked_cells: locked,
       });
+      if (!handle(lockedSave)) {
+        setGenerating(false);
+        return;
+      }
     }
     await open(activeId);
     setSection('table');
