@@ -580,7 +580,7 @@ function capBalancedCoverage({ coverage, codes, calendar, required, closed }: an
 }
 
 export function feasibility(coverage, peopleCount, settings) {
-  const perPerson = Number((settings && settings.shifts_per_person) || 0);
+  const perPerson = Math.max(12, Number((settings && settings.shifts_per_person) || 12));
   const required = Math.max(0, Number(peopleCount) || 0) * Math.max(0, perPerson);
   const available = coverageTotal(coverage);
   return { required, available, diff: available - required, ok: available === required };
@@ -1105,7 +1105,7 @@ function rosterContext({ people, settings, calendar, coverage }: any) {
   return {
     codes,
     meta,
-    perPerson: Number((settings && settings.shifts_per_person) || 0),
+    perPerson: Math.max(12, Number((settings && settings.shifts_per_person) || 12)),
     maxPerCode: maxPerCodeOf(settings),
     maxConsecutive: maxConsecutiveOf(settings),
     weeklyMax: weeklyMaxOf(settings),
