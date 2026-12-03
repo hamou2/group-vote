@@ -220,6 +220,7 @@ export default function RosterPanel({ onSessionEnd }) {
               schedule: res.schedule,
               satisfaction: res.satisfaction,
               overall_satisfaction: res.overall,
+              generated_at: res.generated_at || prev.schedule.generated_at,
               locked_cells: locked,
             },
           }
