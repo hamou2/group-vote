@@ -20,6 +20,7 @@ import { formatClock, formatDate, formatDateTime } from '@/lib/format';
 export default function AdminParticipants() {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [removeReservations, setRemoveReservations] = useState(true);
   const [busyId, setBusyId] = useState('');
@@ -45,7 +46,13 @@ export default function AdminParticipants() {
     (async () => {
       const data = await api.adminData('participants', {});
       if (active) {
-        setRows((data && data.participants) || []);
+        if (data && data.error) {
+          setLoadError(data.error);
+          setRows([]);
+        } else {
+          setRows((data && data.participants) || []);
+          setLoadError('');
+        }
         setLoading(false);
       }
     })();
@@ -75,9 +82,13 @@ export default function AdminParticipants() {
         </span>
       </div>
 
-      {!rows.length ? (
+      {loadError ? (
+        <div className="rounded-3xl border border-destructive/30 bg-destructive/5 p-5 text-center text-xs font-semibold text-destructive">
+          تعذّر تحميل حسابات المشاركين: {loadError}
+        </div>
+      ) : !rows.length ? (
         <div className="rounded-3xl border border-dashed border-border bg-card p-8 text-center">
-          <p className="text-xs text-muted-foreground">لسه مفيش مشاركين مسجلين.</p>
+          <p className="text-xs text-muted-foreground">لسه مفيش مشاركين مسجلين في مجموعتك.</p>
         </div>
       ) : (
         <ul className="space-y-2">
