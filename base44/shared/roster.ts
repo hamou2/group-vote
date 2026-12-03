@@ -2131,12 +2131,12 @@ export function improveWishes({ schedule, people, coverage, settings, calendar, 
     return statsCache.get(person.id);
   };
   const pairOf = (a: any, b: any) => [metOf(a), metOf(b)];
-  // العدالة: نقبل التبديل لو رفع الأقل رضا، أو ساب الأقل زي ما هو وزوّد المجموع.
+  // عدالة محافظة: لا نقبل تحسين رغبة شخص على حساب خفض رضا الشخص الآخر.
+  // هذا يمنع التبديلات من رفع المتوسط ظاهريًا مع الإضرار بمشارك بعينه.
   const betterPair = (before: number[], after: number[]) => {
-    const minBefore = Math.min(...before);
-    const minAfter = Math.min(...after);
-    if (minAfter !== minBefore) return minAfter > minBefore;
-    return after[0] + after[1] > before[0] + before[1];
+    const noOneWorse = after[0] >= before[0] && after[1] >= before[1];
+    const someoneBetter = after[0] > before[0] || after[1] > before[1];
+    return noOneWorse && someoneBetter;
   };
   const drop = (...ids: string[]) => ids.forEach((id) => statsCache.delete(id));
   const dayOfDate: Record<string, number> = {};
