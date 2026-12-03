@@ -139,30 +139,33 @@ export default function RosterPanel({ onSessionEnd }) {
     }
     setGenerating(false);
     if (!handle(res)) return;
-    if (!res.persisted || !res.generated_at || !res.schedule) {
-      setError('لم يؤكد الخادم حفظ الجدول في قاعدة البيانات. لم يتم اعتبار التوليد ناجحًا؛ حاول مرة أخرى أو راجع سجل الخدمة.');
+    if (!res.generated_at || !res.schedule) {
+      setError('الخادم لم يُرجع مسودة جدول صالحة. لم يتم حفظ أي تغيير.');
       return;
     }
-    if (locked.length && res.schedule) {
-      const merged = JSON.parse(JSON.stringify(res.schedule));
+    let preview = res.schedule;
+    if (locked.length) {
+      preview = JSON.parse(JSON.stringify(res.schedule));
       locked.forEach((key) => {
         const [personId, day] = String(key).split(':');
-        if (!merged[personId]) return;
+        if (!preview[personId]) return;
         const value = (previous[personId] || {})[day];
-        if (value) merged[personId][day] = value;
-        else delete merged[personId][day];
+        if (value) preview[personId][day] = value;
+        else delete preview[personId][day];
       });
-      const lockedSave = await api.roster('saveSchedule', {
-        schedule_id: activeId,
-        schedule: merged,
-        locked_cells: locked,
-      });
-      if (!handle(lockedSave)) {
-        setGenerating(false);
-        return;
-      }
     }
-    await open(activeId);
+    // Generation is a client-side preview. Only the explicit Save button writes roster_schedules.
+    setData((current) => current ? {
+      ...current,
+      schedule: {
+        ...current.schedule,
+        schedule: preview,
+        satisfaction: res.satisfaction || {},
+        overall_satisfaction: res.overall ?? 0,
+        generated_at: res.generated_at,
+        locked_cells: locked,
+      },
+    } : current);
     setSection('table');
     if (res.errors && res.errors.length) {
       setError(`الجدول اتولد وفيه ${res.errors.length} مشكلة مميزة بالأحمر — عدّلها يدويًا.`);
