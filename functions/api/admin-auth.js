@@ -23,7 +23,7 @@ async function db(env, table, method = 'GET', query = '', body) {
   const response = await fetch(`${url}/rest/v1/${table}${query ? `?${query}` : ''}`, {
     method,
     headers: {
-      apikey: key, 'content-type': 'application/json',
+      apikey: key, Authorization: `Bearer ${key}`, 'content-type': 'application/json',
       Prefer: 'return=representation',
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
