@@ -95,7 +95,7 @@ jobs:
       - name: Verify migration sequence is complete
         shell: bash
         run: |
-          for n in 0002 0003 0004 0005 0006 0007 0008 0009 0010 0011 0012 0013 0014; do
+          for n in 0002 0003 0004 0005 0006 0007 0008 0009 0010 0011 0012 0013 0014 0015 0016 0017 0018; do
             count=$(find supabase/migrations -maxdepth 1 -type f -name "${n}_*.sql" | wc -l)
             test "$count" -eq 1 || { echo "Expected exactly one migration beginning with $n"; exit 1; }
           done
@@ -133,7 +133,7 @@ jobs:
             echo "Dashboard must scope reservations before applying the recent-items limit."
             exit 1
           fi
-          grep -Fq "participantVisible=(p,g)=>p.group?p.group===g:g==='3B'" "$data"
+          grep -Fq "participantVisible=(p,g)=>normalizeGroup(p.group)?normalizeGroup(p.group)===normalizeGroup(g):normalizeGroup(g)==='3B'" "$data"
           grep -Fq "select:'id,group,deleted_at'" "$data"
           grep -Fq "select:'id,full_name,gender,photo_url,group'" "$data"
           grep -Fq "const canManagePoll=(poll,admin,group)=>poll.group?poll.group===group:(group==='3B'||poll.admin_id===admin.id);" "$polls"
