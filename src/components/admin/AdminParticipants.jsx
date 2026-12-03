@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { api } from '@/lib/api';
 import { groupLabel } from '@/lib/groups';
-import { formatClock, formatDate } from '@/lib/format';
+import { formatClock, formatDate, formatDateTime } from '@/lib/format';
 
 export default function AdminParticipants() {
   const [rows, setRows] = useState([]);
@@ -105,6 +105,7 @@ export default function AdminParticipants() {
                 <p className="text-[10px] text-muted-foreground">
                   {groupLabel(row.group)} · {row.gender === 'female' ? 'أنثى' : 'ذكر'} · مسجّل من{' '}
                   {formatDate(row.created_date)}
+                  <span className="block">آخر دخول: {formatDateTime(row.last_seen_at)}</span>
                 </p>
               </div>
               <div className="w-full sm:w-auto sm:max-w-xs">
