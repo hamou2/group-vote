@@ -40,7 +40,7 @@ if(action==='adminSeat'){
  const {url,key}=cfg(env);
  const rpc=await fetch(`${url}/rest/v1/rpc/admin_manage_poll_seat`,{
   method:'POST',headers:{apikey:key,Authorization:`Bearer ${key}`,'content-type':'application/json'},
-  body:JSON.stringify({p_poll_id:id,p_department_id:departmentId,p_admin_id:admin.id,p_admin_label:admin.username||'المسؤول',p_action:seatAction}),
+  body:JSON.stringify({p_poll_id:id,p_department_id:departmentId,p_admin_id:admin.id,p_admin_label:'المسؤول',p_action:seatAction}),
   signal:AbortSignal.timeout(10000)
  });
  if(!rpc.ok){const detail=(await rpc.text()).slice(0,300);console.error('admin seat RPC failed',rpc.status,detail);throw Error(`Admin seat RPC failed: ${rpc.status}`);}
