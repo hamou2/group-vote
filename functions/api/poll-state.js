@@ -6,7 +6,8 @@ async function db(env,table,query=''){const base=String(env.SUPABASE_URL||'').re
 async function participant(env,token){if(!token)return null;const hash=await sha(token),s=(await db(env,'participant_sessions',params({select:'participant_id,expires_at_ms',token_hash:`eq.${hash}`,limit:'1'})))[0];if(!s||Number(s.expires_at_ms)<=Date.now())return null;return(await db(env,'participants',params({select:'id,group',id:`eq.${s.participant_id}`,deleted_at:'is.null',limit:'1'})))[0]||null;}
 async function sha(value){const bytes=new TextEncoder().encode(value),digest=await crypto.subtle.digest('SHA-256',bytes);return [...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,'0')).join('');}
 async function admin(env,token){if(!token)return null;const h=await sha(token),s=(await db(env,'admin_sessions',params({select:'admin_id,expires_at_ms',token_hash:`eq.${h}`,limit:'1'})))[0];if(!s||Number(s.expires_at_ms)<=Date.now())return null;return (await db(env,'admin_users',params({select:'id,group',id:`eq.${s.admin_id}`,limit:'1'})))[0]||null;}
-const participantVisible=(p,g)=>p.group?p.group===g:g==='3B';
+const normalizeGroup=value=>String(value||'').trim().toUpperCase().replace(/\\s+/g,'');
+const participantVisible=(p,g)=>normalizeGroup(p.group)?normalizeGroup(p.group)===normalizeGroup(g):normalizeGroup(g)==='3B';
 const adminCanViewPoll=(a,p)=>{if(!a)return false;const g=String(a.group||'');if(!GROUPS.includes(g))return false;return p.group?p.group===g:(g==='3B'||p.admin_id===a.id);};
 const light=(p,n)=>!p||p.status==='draft'||p.status==='closed'?'closed':Date.parse(p.end_at)<=n?'closed':Date.parse(p.start_at)>n?'scheduled':'active';
 const order=(a,b)=>(Number(a.reserved_at_ms)||0)-(Number(b.reserved_at_ms)||0)||(Number(a.sequence)||0)-(Number(b.sequence)||0)||String(a.created_date||'').localeCompare(String(b.created_date||''))||String(a.id).localeCompare(String(b.id));
