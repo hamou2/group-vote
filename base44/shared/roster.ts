@@ -1216,12 +1216,16 @@ function greedyBuild({ people, coverage, settings, calendar, ctx, rand, reverse 
     let value = 0;
     if (wishes.text_leave.includes(date)) value += 170;
     else if (wishes.leave_dates.includes(date)) value += 90;
-    if (wishes.text_avoid.includes(date)) value += 46;
-    else if (wishes.avoid_dates.includes(date)) value += 16;
-    if (wishes.text_prefer.includes(date)) value -= 32;
-    else if (wishes.prefer_dates.includes(date)) value -= 14;
+    if (wishes.text_avoid.includes(date)) value += 52;
+    else if (wishes.avoid_dates.includes(date)) value += 19;
+    if (wishes.text_prefer.includes(date)) value -= 38;
+    else if (wishes.prefer_dates.includes(date)) value -= 17;
+    // رغبة اليوم + نوع الشفت معًا (مثل «يوم 5 نايت») لها أولوية واضحة،
+    // لكن لا تتجاوز أبدًا قيود الإجازة والراحة والتغطية التي يفحصها rowValid.
+    const exactShift = wishes.shift_days && wishes.shift_days[date];
+    if (exactShift) value += exactShift === code ? -48 : 18;
     if (wishes.preferred_shift && wishes.preferred_shift === code) {
-      value -= wishes.text_shift ? 24 : 9;
+      value -= wishes.text_shift ? 28 : 11;
     }
     if (person.priority === 'high') value -= 4;
     value += (Number(person.prev_satisfaction) || 0) / 25;
