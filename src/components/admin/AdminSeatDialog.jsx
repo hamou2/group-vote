@@ -52,9 +52,11 @@ export default function AdminSeatDialog({ pollId, onChanged }) {
         {detail.departments.map((department) => {
           const rows = department.reservations || [];
           const participants = rows.filter((row) => !row.is_admin).length;
-          const hasSeat = rows.some((row) => row.is_admin);
+          const adminSeats = rows.filter((row) => row.is_admin).length;
+          const hasSeat = adminSeats > 0;
           const capacity = Number(department.capacity) || 0;
-          const canReserve = capacity > 0 && participants < capacity;
+          const participantCapacity = Math.max(0, capacity - adminSeats);
+          const canReserve = participantCapacity > 0 && participants < participantCapacity;
           const working = busy === department.id;
           return (
             <li key={department.id} className="rounded-2xl border border-border bg-card p-3">
@@ -64,7 +66,7 @@ export default function AdminSeatDialog({ pollId, onChanged }) {
                   {department.name}
                 </p>
                 <span className="shrink-0 text-[11px] font-bold text-muted-foreground">
-                  {participants} / {capacity} مشارك
+                  {participants} / {participantCapacity} مشارك
                 </span>
               </div>
 
