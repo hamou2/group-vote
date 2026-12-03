@@ -58,7 +58,7 @@ export default function HeroEmblem() {
           }}
         >
           <Image
-            src="/emblem.png"
+            src="/home-image.jpg"
             alt=""
             fittingType="fit"
             className="h-56 w-56 opacity-40 drop-shadow-[0_0_45px_rgba(255,255,255,0.18)] sm:h-80 sm:w-80 sm:opacity-60 lg:h-[26rem] lg:w-[26rem] lg:opacity-85"
