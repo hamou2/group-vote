@@ -164,7 +164,7 @@ jobs:
         run: |
           data="functions/api/admin-data.js"
           polls="functions/api/admin-polls.js"
-          grep -Fq "if(p.group?p.group!==g:g!=='3B')" "$data"
+          grep -Fq "participantVisible=(p,g)=>normalizeGroup(p.group)?normalizeGroup(p.group)===normalizeGroup(g):normalizeGroup(g)==='3B'" "$data"
           grep -Fq "if(!pollVisible(p,a,g))" "$data"
           grep -Fq "if(!canManagePoll(p,admin,group))" "$polls"
           grep -Fq "participantVisible=(p,g)=>p.group?p.group===g:g==='3B'" "$data"
