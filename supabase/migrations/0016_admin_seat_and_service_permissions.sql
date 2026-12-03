@@ -53,7 +53,7 @@ begin
       return jsonb_build_object('ok', false, 'message', 'القسم غير موجود في التصويت ده.');
     end if;
 
-    if found and v_existing.department_id = p_department_id then
+    if v_existing.id is not null and v_existing.department_id = p_department_id then
       return jsonb_build_object('ok', true, 'unchanged', true);
     end if;
 
