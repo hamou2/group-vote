@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Check, Copy, Loader2, ShieldCheck } from 'lucide-react';
 import ProfileFields from '@/components/vote/ProfileFields';
 import { Button } from '@/components/ui/button';
-import { api } from '@/lib/api';
+import { api, uploadParticipantPhoto } from '@/lib/api';
 import { GROUPS } from '@/lib/groups';
 import { useParticipant } from '@/lib/participantStore';
 
@@ -36,6 +36,8 @@ export default function ParticipantRegistration({
   const [busy, setBusy] = useState(false);
   const [recoveryCode, setRecoveryCode] = useState('');
   const [copied, setCopied] = useState(false);
+  const [pendingPhotoFile, setPendingPhotoFile] = useState(null);
+  const [photoUploadWarning, setPhotoUploadWarning] = useState('');
 
   const submit = async (event) => {
     event.preventDefault();
@@ -56,6 +58,26 @@ export default function ParticipantRegistration({
       });
       if (data && data.token) {
         setSession(data.token, data.participant);
+        if (pendingPhotoFile) {
+          try {
+            const uploaded = await uploadParticipantPhoto(pendingPhotoFile);
+            if (uploaded && uploaded.photo_url) {
+              const updated = await api.participant('updateProfile', {
+                token: data.token,
+                full_name: fullName,
+                group,
+                gender,
+                photo_url: uploaded.photo_url,
+              });
+              if (updated && updated.participant) setSession(data.token, updated.participant);
+              else setPhotoUploadWarning('تم تسجيل حسابك، لكن لم نتمكن من حفظ الصورة. يمكنك رفعها لاحقًا من ملفك الشخصي.');
+            } else {
+              setPhotoUploadWarning('تم تسجيل حسابك، لكن رفع الصورة لم يكتمل. يمكنك رفعها لاحقًا من ملفك الشخصي.');
+            }
+          } catch (photoError) {
+            setPhotoUploadWarning('تم تسجيل حسابك، لكن رفع الصورة لم يكتمل. يمكنك رفعها لاحقًا من ملفك الشخصي.');
+          }
+        }
         setRecoveryCode(data.recovery_code || '');
         if (onRegistered) onRegistered(data.participant);
       } else {
@@ -90,6 +112,11 @@ export default function ParticipantRegistration({
         <p className="mt-1.5 text-sm text-muted-foreground">
           بياناتك محفوظة، وهتستخدم في كل التصويتات الجاية من غير ما تدخلها تاني.
         </p>
+        {photoUploadWarning ? (
+          <p className="mt-3 rounded-xl bg-warning/10 px-3 py-2 text-xs font-semibold text-warning">
+            {photoUploadWarning}
+          </p>
+        ) : null}
 
         <div className="mt-4 rounded-2xl border border-dashed border-accent/40 bg-accent/5 p-3">
           <p className="flex items-center gap-1.5 text-[11px] font-bold text-accent">
@@ -146,6 +173,8 @@ export default function ParticipantRegistration({
           setPassword={setPassword}
           onError={setError}
           disabled={busy}
+          deferPhotoUpload
+          onPhotoFileSelected={setPendingPhotoFile}
         />
 
         {error ? (
