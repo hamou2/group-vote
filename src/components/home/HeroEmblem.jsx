@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Image } from '@/components/ui/image';
 
-// شعار تمريض سوهاج كخلفية حيّة في الهيرو: بتطفو دايمًا، وبتتحرك وتتمايل مع المؤشر أو اللمس.
+// صورة الصفحة الرئيسية من مستودع GitHub.
+const HOME_IMAGE_URL = 'https://raw.githubusercontent.com/hamou2/group-vote/main/home-image.jpg';
+
 export default function HeroEmblem() {
   const hostRef = useRef(null);
   const [pos, setPos] = useState({ x: 0, y: 0 });
@@ -58,7 +60,7 @@ export default function HeroEmblem() {
           }}
         >
           <Image
-            src="/emblem.png"
+            src={HOME_IMAGE_URL}
             alt=""
             fittingType="fit"
             className="h-56 w-56 opacity-40 drop-shadow-[0_0_45px_rgba(255,255,255,0.18)] sm:h-80 sm:w-80 sm:opacity-60 lg:h-[26rem] lg:w-[26rem] lg:opacity-85"
