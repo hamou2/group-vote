@@ -163,10 +163,10 @@ export default function RosterSettings({ schedule, settings, peopleCount, busy, 
             <Input
               id="roster-shifts"
               type="number"
-              min={1}
+              min={12}
               max={31}
-              value={draft.shifts_per_person}
-              onChange={(event) => patch({ shifts_per_person: Number(event.target.value) })}
+              value={Math.max(12, Number(draft.shifts_per_person) || 12)}
+              onChange={(event) => patch({ shifts_per_person: Math.max(12, Math.min(31, Number(event.target.value) || 12)) })
             />
           </div>
           {aiMode ? null : (
