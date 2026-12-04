@@ -5,7 +5,7 @@
 - Pull request: #1 (open; not merged into `main`).
 - Latest changes include authenticated participant-photo uploads, transactional participant recovery, atomic admin lockout and auth throttling, stricter legacy admin group isolation, reservation group enforcement, database-level department capacity guards, database-level approved-roster immutability, and a dashboard recent-activity fix that retains participant group data for authorization filtering.
 - GitHub Actions validates the migration branch on every push and pull request.
-- CI runs dependency installation, static migration/security assertions, participant-auth crypto tests, and `npm run build`. It does not connect to the live Supabase project or run browser end-to-end tests.
+- CI runs dependency installation, static migration/security assertions (including the global four-polls/15-minute guard), participant-auth crypto tests, lint, type-check (non-blocking), production build, and a high-severity dependency audit. It does not connect to the live Supabase project or run browser end-to-end tests.
 
 ## Latest code review — 2026-12-02
 - Admin authentication, poll administration, and poll-state admin access now fail closed when an admin has no explicit valid group; no implicit fallback to owner group 3B.
@@ -41,7 +41,7 @@ Frontend build variables:
 Never put the service-role key in a `VITE_*` variable.
 
 ## Remaining release gates
-1. Inspect and apply the SQL migrations to the intended Supabase project; verify table/column compatibility with all Base44 entities.
+1. Inspect and apply the SQL migrations through `0020_global_poll_time_capacity.sql` to the intended Supabase project; verify table/column compatibility with all Base44 entities. In particular, confirm the `polls_global_time_capacity_guard` trigger exists before relying on the four-polls/15-minute limit.
 2. Deploy the migration branch to Cloudflare Pages Preview and verify `GET /api/health`.
 3. Run end-to-end tests for participant registration/login/session restore/logout/profile deletion, admin login/permissions, poll lifecycle, reservation/change/full-capacity/concurrent requests, and all roster create/edit/copy/generate/approve/reopen/restore flows.
 4. Verify authenticated photo uploads, public photo reads, photo cleanup, and realtime authorization/filtering in the deployed environment.
@@ -49,4 +49,4 @@ Never put the service-role key in a `VITE_*` variable.
 6. Only after all gates pass, merge the PR and configure Cloudflare Pages production deployment from `main`. Keep Base44 available as rollback until production verification is complete.
 
 ## Deployment status
-The repository default branch is still `main`; the migration work is on a separate branch and PR #1 remains a draft. It is therefore not yet the production branch and must not be treated as an automatic production deployment.
+The repository default branch is still `main`; the migration work is on a separate branch and PR #1 remains a draft. It is therefore not yet the production branch and must not be treated as an automatic production deployment. Keep Cloudflare changes Preview-only until the owner explicitly approves cutover.
