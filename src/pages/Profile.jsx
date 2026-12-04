@@ -6,7 +6,6 @@ import DeleteAccountCard from '@/components/profile/DeleteAccountCard';
 import ParticipantAvatar from '@/components/ParticipantAvatar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { api } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { groupLabel } from '@/lib/groups';
