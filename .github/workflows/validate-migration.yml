@@ -95,10 +95,23 @@ jobs:
       - name: Verify migration sequence is complete
         shell: bash
         run: |
-          for n in 0002 0003 0004 0005 0006 0007 0008 0009 0010 0011 0012 0013 0014 0015 0016 0017 0018 0019; do
+          for n in 0002 0003 0004 0005 0006 0007 0008 0009 0010 0011 0012 0013 0014 0015 0016 0017 0018 0019 0020; do
             count=$(find supabase/migrations -maxdepth 1 -type f -name "${n}_*.sql" | wc -l)
             test "$count" -eq 1 || { echo "Expected exactly one migration beginning with $n"; exit 1; }
           done
+      - name: Verify global poll time capacity and 15-minute spacing
+        shell: bash
+        run: |
+          migration="supabase/migrations/0020_global_poll_time_capacity.sql"
+          endpoint="functions/api/admin-polls.js"
+          grep -Fq "pg_advisory_xact_lock" "$migration"
+          grep -Fq "p.start_at > new.start_at - interval '15 minutes'" "$migration"
+          grep -Fq "p.start_at < new.start_at + interval '15 minutes'" "$migration"
+          grep -Fq "if v_conflicts >= 4 then" "$migration"
+          grep -Fq "create trigger polls_global_time_capacity_guard" "$migration"
+          grep -Fq "POLL_TIME_CAPACITY_REACHED" "$migration"
+          grep -Fq "POLL_TIME_CAPACITY_REACHED" "$endpoint"
+          grep -Fq "15 دقيقة على الأقل" "$endpoint"
       - name: Verify server-side participant auth rate limits
         shell: bash
         run: |
