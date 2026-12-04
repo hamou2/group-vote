@@ -234,6 +234,10 @@ jobs:
           grep -Fq "grant execute on function public.admin_manage_poll_seat(text, text, text, text, text)" "$seat_sql"
       - name: Test legacy-compatible auth cryptography
         run: npm run test:auth
+      - name: Lint JavaScript and JSX
+        run: npm run lint
+      - name: Type-check configured project
+        run: npm run typecheck
       - name: Run production build
         run: npm run build
 
