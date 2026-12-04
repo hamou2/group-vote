@@ -157,6 +157,7 @@ export default function RosterPanel({ onSessionEnd }) {
     // Generation is a client-side preview. Only the explicit Save button writes roster_schedules.
     setData((current) => current ? {
       ...current,
+      settings: { ...current.settings, shifts_per_person: Math.max(12, Number(current.settings?.shifts_per_person) || 12) },
       schedule: {
         ...current.schedule,
         schedule: preview,
