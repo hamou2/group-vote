@@ -34,13 +34,13 @@ function CountsRow({ value, onChange, codes, compact }) {
 }
 
 export default function RosterSettings({ schedule, settings, peopleCount, busy, onSave }) {
-  const [draft, setDraft] = useState(settings);
+  const [draft, setDraft] = useState(() => ({ ...settings, shifts_per_person: Math.max(12, Number(settings?.shifts_per_person) || 12) }));
   const calendar = buildCalendar(schedule.year, schedule.month, draft.days_count);
   const codes = codesOf(draft);
   const aiMode = Boolean(draft.flexibility && draft.flexibility.mode === 'ai');
 
   useEffect(() => {
-    setDraft(settings);
+    setDraft({ ...settings, shifts_per_person: Math.max(12, Number(settings?.shifts_per_person) || 12) });
   }, [settings]);
 
   const patch = (changes) => setDraft({ ...draft, ...changes });
