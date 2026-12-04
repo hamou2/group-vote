@@ -63,7 +63,7 @@ export default function Home() {
           </p>
 
           <div className="mt-7 flex flex-wrap items-center gap-3">
-            {!poll ? (
+            {!poll && participant ? (
               <Button
                 asChild
                 size="lg"
