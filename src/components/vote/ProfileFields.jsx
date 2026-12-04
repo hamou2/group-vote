@@ -1,6 +1,5 @@
 import React, { useRef, useState } from 'react';
 import { Camera, Loader2, Lock, Trash2, UserRound } from 'lucide-react';
-import { base44 } from '@/api/base44Client';
 import ParticipantAvatar from '@/components/ParticipantAvatar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -8,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { GROUPS } from '@/lib/groups';
 import useClosedGroups from '@/hooks/useClosedGroups';
 import { cn } from '@/lib/utils';
+import { uploadParticipantPhoto } from '@/lib/api';
 
 const GENDERS = [
   { value: 'male', label: 'ذكر' },
@@ -29,6 +29,8 @@ export default function ProfileFields({
   setPassword,
   onError,
   disabled,
+  deferPhotoUpload = false,
+  onPhotoFileSelected,
 }) {
   const fileRef = useRef(null);
   const [uploading, setUploading] = useState(false);
@@ -39,19 +41,23 @@ export default function ProfileFields({
     const file = event.target.files && event.target.files[0];
     if (!file) return;
     if (onError) onError('');
-    if (!file.type.startsWith('image/')) {
-      if (onError) onError('الملف لازم يكون صورة (JPG أو PNG أو WEBP).');
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      if (onError) onError('الصورة لازم تكون JPG أو PNG أو WEBP.');
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
       if (onError) onError('حجم الصورة أكبر من 5 ميجا، اختار صورة أصغر.');
       return;
     }
+    if (deferPhotoUpload) {
+      if (onPhotoFileSelected) onPhotoFileSelected(file);
+      return;
+    }
     setUploading(true);
     try {
-      const result = await base44.integrations.Core.UploadPublicFile({ file });
-      if (result && result.file_url) setPhotoUrl(result.file_url);
-      else if (onError) onError('تعذّر رفع الصورة، جرّب تاني.');
+      const result = await uploadParticipantPhoto(file);
+      if (result.photo_url) setPhotoUrl(result.photo_url);
+      else if (onError) onError(result.error || 'تعذّر رفع الصورة، جرّب تاني.');
     } catch (error) {
       if (onError) onError('تعذّر رفع الصورة، جرّب تاني.');
     } finally {

@@ -139,22 +139,34 @@ export default function RosterPanel({ onSessionEnd }) {
     }
     setGenerating(false);
     if (!handle(res)) return;
-    if (locked.length && res.schedule) {
-      const merged = JSON.parse(JSON.stringify(res.schedule));
+    if (!res.generated_at || !res.schedule) {
+      setError('الخادم لم يُرجع مسودة جدول صالحة. لم يتم حفظ أي تغيير.');
+      return;
+    }
+    let preview = res.schedule;
+    if (locked.length) {
+      preview = JSON.parse(JSON.stringify(res.schedule));
       locked.forEach((key) => {
         const [personId, day] = String(key).split(':');
-        if (!merged[personId]) return;
+        if (!preview[personId]) return;
         const value = (previous[personId] || {})[day];
-        if (value) merged[personId][day] = value;
-        else delete merged[personId][day];
-      });
-      await api.roster('saveSchedule', {
-        schedule_id: activeId,
-        schedule: merged,
-        locked_cells: locked,
+        if (value) preview[personId][day] = value;
+        else delete preview[personId][day];
       });
     }
-    await open(activeId);
+    // Generation is a client-side preview. Only the explicit Save button writes roster_schedules.
+    setData((current) => current ? {
+      ...current,
+      settings: { ...current.settings, shifts_per_person: Math.max(12, Number(current.settings?.shifts_per_person) || 12) },
+      schedule: {
+        ...current.schedule,
+        schedule: preview,
+        satisfaction: res.satisfaction || {},
+        overall_satisfaction: res.overall ?? 0,
+        generated_at: res.generated_at,
+        locked_cells: locked,
+      },
+    } : current);
     setSection('table');
     if (res.errors && res.errors.length) {
       setError(`الجدول اتولد وفيه ${res.errors.length} مشكلة مميزة بالأحمر — عدّلها يدويًا.`);
@@ -209,6 +221,7 @@ export default function RosterPanel({ onSessionEnd }) {
               schedule: res.schedule,
               satisfaction: res.satisfaction,
               overall_satisfaction: res.overall,
+              generated_at: res.generated_at || prev.schedule.generated_at,
               locked_cells: locked,
             },
           }

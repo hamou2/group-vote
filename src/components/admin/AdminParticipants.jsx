@@ -15,11 +15,12 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { api } from '@/lib/api';
 import { groupLabel } from '@/lib/groups';
-import { formatClock, formatDate } from '@/lib/format';
+import { formatClock, formatDate, formatDateTime } from '@/lib/format';
 
 export default function AdminParticipants() {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [removeReservations, setRemoveReservations] = useState(true);
   const [busyId, setBusyId] = useState('');
@@ -45,7 +46,13 @@ export default function AdminParticipants() {
     (async () => {
       const data = await api.adminData('participants', {});
       if (active) {
-        setRows((data && data.participants) || []);
+        if (data && data.error) {
+          setLoadError(data.error);
+          setRows([]);
+        } else {
+          setRows((data && data.participants) || []);
+          setLoadError('');
+        }
         setLoading(false);
       }
     })();
@@ -75,9 +82,13 @@ export default function AdminParticipants() {
         </span>
       </div>
 
-      {!rows.length ? (
+      {loadError ? (
+        <div className="rounded-3xl border border-destructive/30 bg-destructive/5 p-5 text-center text-xs font-semibold text-destructive">
+          تعذّر تحميل حسابات المشاركين: {loadError}
+        </div>
+      ) : !rows.length ? (
         <div className="rounded-3xl border border-dashed border-border bg-card p-8 text-center">
-          <p className="text-xs text-muted-foreground">لسه مفيش مشاركين مسجلين.</p>
+          <p className="text-xs text-muted-foreground">لسه مفيش مشاركين مسجلين في مجموعتك.</p>
         </div>
       ) : (
         <ul className="space-y-2">
@@ -105,6 +116,7 @@ export default function AdminParticipants() {
                 <p className="text-[10px] text-muted-foreground">
                   {groupLabel(row.group)} · {row.gender === 'female' ? 'أنثى' : 'ذكر'} · مسجّل من{' '}
                   {formatDate(row.created_date)}
+                  <span className="block">آخر دخول: {formatDateTime(row.last_seen_at)}</span>
                 </p>
               </div>
               <div className="w-full sm:w-auto sm:max-w-xs">

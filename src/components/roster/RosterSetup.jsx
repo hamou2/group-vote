@@ -8,11 +8,11 @@ import { buildCalendar, codesOf, coverageTotal, maxPerCodeOf, resolveFlexCoverag
 import { cn } from '@/lib/utils';
 
 export default function RosterSetup({ schedule, settings, people, busy, onSubmit }) {
-  const [draft, setDraft] = useState(settings);
+  const [draft, setDraft] = useState(() => ({ ...settings, shifts_per_person: Math.max(12, Number(settings?.shifts_per_person) || 12) }));
   const [draftPeople, setDraftPeople] = useState(people);
 
   useEffect(() => {
-    setDraft(settings);
+    setDraft({ ...settings, shifts_per_person: Math.max(12, Number(settings?.shifts_per_person) || 12) });
   }, [settings]);
 
   useEffect(() => {

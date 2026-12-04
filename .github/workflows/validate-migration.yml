@@ -1,0 +1,259 @@
+name: Validate migration branch
+
+on:
+  push:
+    branches: [migration/base44-to-cloudflare-supabase]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: migration-validation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Verify Supabase reservation RPC permissions
+        shell: bash
+        run: |
+          migration="supabase/migrations/0003_participant_reserve_rpc.sql"
+          grep -Fq "revoke all on function public.participant_reserve(text, text, text) from public, anon, authenticated;" "$migration"
+          grep -Fq "grant execute on function public.participant_reserve(text, text, text) to service_role;" "$migration"
+      - name: Prevent server credentials and Base44 SDK from entering browser source
+        shell: bash
+        run: |
+          if grep -RInE 'SUPABASE_SERVICE_ROLE_KEY|service_role' src; then
+            echo "Service-role credential/reference found in browser source."
+            exit 1
+          fi
+          if grep -RInE 'base44Client|@base44/sdk|base44\\.(auth|entities|functions)|app-params' src; then
+            echo "Legacy Base44 platform dependency found in browser source."
+            exit 1
+          fi
+      - name: Verify Supabase Realtime event migration
+        shell: bash
+        run: |
+          migration="supabase/migrations/0004_poll_realtime_events.sql"
+          grep -Fq "create table if not exists public.poll_change_events" "$migration"
+          grep -Fq "alter publication supabase_realtime add table public.poll_change_events" "$migration"
+          grep -Fq "create trigger reservations_emit_change_event" "$migration"
+      - name: Verify authenticated participant photo uploads
+        shell: bash
+        run: |
+          migration="supabase/migrations/0006_lock_down_participant_photo_uploads.sql"
+          endpoint="functions/api/participant-photo.js"
+          grep -Fq "drop policy if exists participant_photos_public_insert" "$migration"
+          grep -Fq "participant_sessions" "$endpoint"
+          grep -Fq "expires_at_ms" "$endpoint"
+          grep -Fq "file.size > MAX_PHOTO_BYTES" "$endpoint"
+          grep -Fq "type.matches(bytes)" "$endpoint"
+          grep -Fq "last_photo_upload_at" "$endpoint"
+          grep -Fq "content-length" "$endpoint"
+          grep -Fq "/storage/v1/object/participant-photos/" "$endpoint"
+          if grep -RIn "supabase.storage" src/components/vote/ProfileFields.jsx; then
+            echo "Participant photo upload must not bypass the authenticated server endpoint."
+            exit 1
+          fi
+      - name: Verify participant recovery uses atomic Supabase RPC
+        shell: bash
+        run: |
+          migration="supabase/migrations/0007_participant_recover_rpc.sql"
+          endpoint="functions/api/participant-auth.js"
+          grep -Fq "create or replace function public.participant_recover" "$migration"
+          grep -Fq "for update" "$migration"
+          grep -Fq "delete from public.participant_sessions" "$migration"
+          grep -Fq "insert into public.participant_sessions" "$migration"
+          grep -Fq "grant execute on function public.participant_recover" "$migration"
+          grep -Fq "/rest/v1/rpc/participant_recover" "$endpoint"
+          if grep -Fq "const consumed = await writeRows" "$endpoint"; then
+            echo "Obsolete non-transactional recovery implementation remains."
+            exit 1
+          fi
+      - name: Verify transactional participant recovery-code rotation
+        shell: bash
+        run: |
+          migration="supabase/migrations/0009_participant_rotate_recovery_rpc.sql"
+          endpoint="functions/api/participant-auth.js"
+          grep -Fq "create or replace function public.participant_rotate_recovery" "$migration"
+          grep -Fq "for update" "$migration"
+          grep -Fq "set recovery_code = p_new_recovery_code" "$migration"
+          grep -Fq "set recovery_code_hash = p_new_recovery_hash" "$migration"
+          grep -Fq "grant execute on function public.participant_rotate_recovery" "$migration"
+          grep -Fq "/rest/v1/rpc/participant_rotate_recovery" "$endpoint"
+      - name: Verify migration sequence is complete
+        shell: bash
+        run: |
+          for n in 0002 0003 0004 0005 0006 0007 0008 0009 0010 0011 0012 0013 0014 0015 0016 0017 0018 0019 0020; do
+            count=$(find supabase/migrations -maxdepth 1 -type f -name "${n}_*.sql" | wc -l)
+            test "$count" -eq 1 || { echo "Expected exactly one migration beginning with $n"; exit 1; }
+          done
+      - name: Verify global poll time capacity and 15-minute spacing
+        shell: bash
+        run: |
+          migration="supabase/migrations/0020_global_poll_time_capacity.sql"
+          endpoint="functions/api/admin-polls.js"
+          grep -Fq "pg_advisory_xact_lock" "$migration"
+          grep -Fq "p.start_at > new.start_at - interval '15 minutes'" "$migration"
+          grep -Fq "p.start_at < new.start_at + interval '15 minutes'" "$migration"
+          grep -Fq "if v_conflicts >= 4 then" "$migration"
+          grep -Fq "create trigger polls_global_time_capacity_guard" "$migration"
+          grep -Fq "POLL_TIME_CAPACITY_REACHED" "$migration"
+          grep -Fq "POLL_TIME_CAPACITY_REACHED" "$endpoint"
+          grep -Fq "15 دقيقة على الأقل" "$endpoint"
+      - name: Verify server-side participant auth rate limits
+        shell: bash
+        run: |
+          migration="supabase/migrations/0010_participant_auth_rate_limit.sql"
+          endpoint="functions/api/participant-auth.js"
+          grep -Fq "create table if not exists public.participant_auth_rate_limits" "$migration"
+          grep -Fq "create or replace function public.consume_participant_auth_attempt" "$migration"
+          grep -Fq "grant execute on function public.consume_participant_auth_attempt" "$migration"
+          grep -Fq "/rest/v1/rpc/consume_participant_auth_attempt" "$endpoint"
+          grep -Fq "['register','recover','loginWithPassword'].includes(body.action)" "$endpoint"
+      - name: Verify atomic admin login lockout
+        shell: bash
+        run: |
+          migration="supabase/migrations/0008_atomic_admin_login_lockout.sql"
+          endpoint="functions/api/admin-auth.js"
+          grep -Fq "create or replace function public.record_admin_failed_login" "$migration"
+          grep -Fq "update public.admin_users" "$migration"
+          grep -Fq "grant execute on function public.record_admin_failed_login" "$migration"
+          grep -Fq "/rest/v1/rpc/record_admin_failed_login" "$endpoint"
+          if grep -Fq "const failed = (Number(admin.failed_attempts)" "$endpoint"; then
+            echo "Non-atomic admin lockout counter remains."
+            exit 1
+          fi
+      - name: Verify admin data and poll routes are group-scoped
+        shell: bash
+        run: |
+          data="functions/api/admin-data.js"
+          polls="functions/api/admin-polls.js"
+          grep -Fq "const visiblePollIds=visible.map(p=>p.id)" "$data"
+          grep -Fq "poll_id:\`in.(\${visiblePollIds.join(',')})\`" "$data"
+          if grep -Fq "order:'reserved_at_ms.desc',limit:'10'}))]);" "$data"; then
+            echo "Dashboard must scope reservations before applying the recent-items limit."
+            exit 1
+          fi
+          grep -Fq "participantVisible=(p,g)=>normalizeGroup(p.group)?normalizeGroup(p.group)===normalizeGroup(g):normalizeGroup(g)==='3B'" "$data"
+          grep -Fq "select:'id,group,deleted_at'" "$data"
+          grep -Fq "select:'id,full_name,gender,photo_url,group'" "$data"
+          grep -Fq "const canManagePoll=(poll,admin,group)=>poll.group?poll.group===group:(group==='3B'||poll.admin_id===admin.id);" "$polls"
+          grep -Fq "if(!canManagePoll(p,admin,group))return json({error:'غير مصرح.'},403);" "$polls"
+          grep -Fq "expired=people.filter(p=>(p.group===g||(!p.group&&g==='3B'))" "$data"
+          grep -Fq "pmap[r.poll_id]&&pollVisible(pmap[r.poll_id],a,g)" "$data"
+          grep -Fq "async function detail(e,p,g)" "$data"
+          grep -Fq "people.filter(x=>participantVisible(x,g))" "$data"
+          grep -Fq "pp.filter(x=>participantVisible(x,g))" "$data"
+          grep -Fq "detail(env,currentPoll,g)" "$data"
+          grep -Fq "detail(env,p,g)" "$data"
+      - name: Verify poll edits validate destructive department changes before writes
+        shell: bash
+        run: |
+          polls="functions/api/admin-polls.js"
+          grep -Fq "Validate every destructive department change before mutating the poll or any child rows." "$polls"
+          grep -Fq "for(const d of oldDeps){if(!parsed.departments.some(next=>next.id===d.id)&&(counts[d.id]||0)>0)return json" "$polls"
+          grep -Fq "Cannot delete a department that still has reservations" supabase/migrations/0012_department_capacity_guard.sql
+      - name: Verify poll detail authorization is scoped to the admin group
+        shell: bash
+        run: |
+          poll_state="functions/api/poll-state.js"
+          grep -Fq "const adminCanViewPoll=(a,p)=>" "$poll_state"
+          grep -Fq "adminView=adminCanViewPoll(av,p)" "$poll_state"
+          grep -Fq "select:'id,group'" "$poll_state"
+      - name: Verify legacy records cannot cross admin group boundaries
+        shell: bash
+        run: |
+          data="functions/api/admin-data.js"
+          polls="functions/api/admin-polls.js"
+          grep -Fq "participantVisible=(p,g)=>normalizeGroup(p.group)?normalizeGroup(p.group)===normalizeGroup(g):normalizeGroup(g)==='3B'" "$data"
+          grep -Fq "if(!pollVisible(p,a,g))" "$data"
+          grep -Fq "if(!canManagePoll(p,admin,group))" "$polls"
+          grep -Fq "const normalizeGroup=value=>String(value||'').trim().toUpperCase().replace(/\\s+/g,'');" "$data"
+          grep -Fq "const canManagePoll=(poll,admin,group)=>poll.group?poll.group===group:(group==='3B'||poll.admin_id===admin.id);" "$polls"
+      - name: Verify reservation group isolation and capacity serialization
+        shell: bash
+        run: |
+          group_migration="supabase/migrations/0011_reservation_group_scope.sql"
+          capacity_migration="supabase/migrations/0012_department_capacity_guard.sql"
+          grep -Fq "create trigger reservations_enforce_group_scope" "$group_migration"
+          grep -Fq "Reservation blocked: poll group is not assigned" "$group_migration"
+          grep -Fq "v_participant_group is distinct from v_poll_group" "$group_migration"
+          grep -Fq "create trigger departments_guard_capacity" "$capacity_migration"
+          grep -Fq "for update" "$capacity_migration"
+          grep -Fq "Department capacity cannot be lower than its current reservations" "$capacity_migration"
+      - name: Verify approved roster schedules cannot be edited
+        shell: bash
+        run: |
+          endpoint="functions/api/roster.js"
+          generate="functions/api/roster-generate.js"
+          grep -Fq "if(s.status==='approved')return json({error:'الجدول معتمد ومقفول. رجّعه لمسودة الأول لو محتاج تعدّل.'},400);" "$endpoint"
+          grep -Fq "if(schedule.status==='approved')return json({error:'الجدول معتمد ومقفول.'},400);" "$generate"
+      - name: Verify approved roster immutability at the database boundary
+        shell: bash
+        run: |
+          migration="supabase/migrations/0013_approved_roster_database_guard.sql"
+          endpoint="functions/api/roster.js"
+          grep -Fq "create trigger roster_schedules_approved_guard" "$migration"
+          grep -Fq "create trigger roster_settings_approved_guard" "$migration"
+          grep -Fq "create trigger roster_people_approved_guard" "$migration"
+          grep -Fq "create trigger roster_wishes_approved_guard" "$migration"
+          grep -Fq "Approved roster is immutable" "$migration"
+          grep -Fq "const statusUpdate=status==='approved'?" "$endpoint"
+      - name: Verify unassigned admins fail closed across admin APIs
+        shell: bash
+        run: |
+          auth="functions/api/admin-auth.js"
+          polls="functions/api/admin-polls.js"
+          state="functions/api/poll-state.js"
+          grep -Fq "GROUPS.includes(String(admin.group || ''))" "$auth"
+          grep -Fq "if (!GROUPS.includes(adminGroup))" "$auth"
+          grep -Fq "!GROUPS.includes(group)" "$polls"
+          grep -Fq "!GROUPS.includes(g)" "$state"
+          grep -Fq "participantVisible=(participant,group)=>normalizeGroup(participant.group)?normalizeGroup(participant.group)===normalizeGroup(group):normalizeGroup(group)==='3B'" "$polls"
+          grep -Fq "visibleReservations=reservations.filter(r=>r.is_admin||visibleIds.has(r.participant_id))" "$polls"
+          grep -Fq "participantVisible=(p,g)=>normalizeGroup(p.group)?normalizeGroup(p.group)===normalizeGroup(g):normalizeGroup(g)==='3B'" "$state"
+          grep -Fq "visibleReservations=res.filter(r=>r.is_admin||!!pm[r.participant_id])" "$state"
+          if grep -nF -e "admin.group || OWNER_GROUP" -e "a.group || '3B'" "$auth" "$polls" "$state"; then
+            echo "An unassigned admin is still implicitly treated as owner group 3B."
+            exit 1
+          fi
+      - name: Verify admin credential approval and seat capacity behavior
+        shell: bash
+        run: |
+          auth="functions/api/admin-auth.js"
+          seat_ui="src/components/admin/AdminSeatDialog.jsx"
+          seat_sql="supabase/migrations/0019_admin_seat_completion_and_service_grants.sql"
+          grep -Fq "if(admin.group!==OWNER_GROUP)return json({error:'الموافقة على طلبات بيانات الدخول لمسؤول 3B فقط.'},403);" "$auth"
+          grep -Fq "if(admin.group!==OWNER_GROUP)return json({error:'الموافقة لمسؤول 3B فقط.'},403);" "$auth"
+          grep -Fq "action === 'passwordRequest'" "$auth"
+          grep -Fq "action === 'passwordRequests'" "$auth"
+          grep -Fq "action === 'passwordDecision'" "$auth"
+          grep -Fq "const participantCapacity = Math.max(0, capacity - adminSeats);" "$seat_ui"
+          grep -Fq "const canReserve = participantCapacity > 0 && participants < participantCapacity;" "$seat_ui"
+          grep -Fq "completed_at = case" "$seat_sql"
+          grep -Fq "grant select, insert, update, delete on all tables in schema public to service_role;" "$seat_sql"
+          grep -Fq "grant execute on function public.admin_manage_poll_seat(text, text, text, text, text)" "$seat_sql"
+      - name: Test legacy-compatible auth cryptography
+        run: npm run test:auth
+      - name: Lint JavaScript and JSX
+        run: npm run lint
+      - name: Type-check configured project (legacy JavaScript annotations are currently incomplete)
+        run: npm run typecheck
+        continue-on-error: true
+      - name: Run production build
+        run: npm run build
+
+      - name: Audit production dependencies for high-severity vulnerabilities
+        run: npm audit --omit=dev --audit-level=high

@@ -580,7 +580,7 @@ function capBalancedCoverage({ coverage, codes, calendar, required, closed }: an
 }
 
 export function feasibility(coverage, peopleCount, settings) {
-  const perPerson = Number((settings && settings.shifts_per_person) || 0);
+  const perPerson = Math.max(12, Number((settings && settings.shifts_per_person) || 12));
   const required = Math.max(0, Number(peopleCount) || 0) * Math.max(0, perPerson);
   const available = coverageTotal(coverage);
   return { required, available, diff: available - required, ok: available === required };
@@ -844,9 +844,13 @@ export function fairnessScore(map) {
   if (!values.length) return 0;
   const avg = values.reduce((a, b) => a + b, 0) / values.length;
   const min = Math.min(...values);
-  // حد أدنى مقبول: أي شخص تحت 50% بيخصم من درجة الجدول كله.
-  const below = values.filter((value) => value < 50).length;
-  return Math.round(avg * 0.6 + min * 0.4) - below * 6;
+  // نوجّه الاختيار بقوة لرفع أصحاب الرضا الأقل من 50% دون تزوير النسبة الفعلية.
+  const below = values.filter((value) => value < 50);
+  const averageDeficit = below.length
+    ? below.reduce((sum, value) => sum + (50 - value), 0) / values.length
+    : 0;
+  // وزن أعلى لأقل رضا، مع عقوبة متدرجة لكل نقطة نقص عن 50%.
+  return Math.round(avg * 0.4 + min * 0.6 - averageDeficit * 0.9 - below.length * 4);
 }
 
 // بناء جدول مبدئي بالكود (بدون AI) يلتزم بالقيود الصارمة قدر الإمكان،
@@ -1105,7 +1109,7 @@ function rosterContext({ people, settings, calendar, coverage }: any) {
   return {
     codes,
     meta,
-    perPerson: Number((settings && settings.shifts_per_person) || 0),
+    perPerson: Math.max(12, Number((settings && settings.shifts_per_person) || 12)),
     maxPerCode: maxPerCodeOf(settings),
     maxConsecutive: maxConsecutiveOf(settings),
     weeklyMax: weeklyMaxOf(settings),
@@ -1216,12 +1220,16 @@ function greedyBuild({ people, coverage, settings, calendar, ctx, rand, reverse 
     let value = 0;
     if (wishes.text_leave.includes(date)) value += 170;
     else if (wishes.leave_dates.includes(date)) value += 90;
-    if (wishes.text_avoid.includes(date)) value += 46;
-    else if (wishes.avoid_dates.includes(date)) value += 16;
-    if (wishes.text_prefer.includes(date)) value -= 32;
-    else if (wishes.prefer_dates.includes(date)) value -= 14;
+    if (wishes.text_avoid.includes(date)) value += 62;
+    else if (wishes.avoid_dates.includes(date)) value += 23;
+    if (wishes.text_prefer.includes(date)) value -= 46;
+    else if (wishes.prefer_dates.includes(date)) value -= 21;
+    // رغبة اليوم + نوع الشفت معًا (مثل «يوم 5 نايت») لها أولوية واضحة،
+    // لكن لا تتجاوز أبدًا قيود الإجازة والراحة والتغطية التي يفحصها rowValid.
+    const exactShift = wishes.shift_days && wishes.shift_days[date];
+    if (exactShift) value += exactShift === code ? -58 : 24;
     if (wishes.preferred_shift && wishes.preferred_shift === code) {
-      value -= wishes.text_shift ? 24 : 9;
+      value -= wishes.text_shift ? 34 : 14;
     }
     if (person.priority === 'high') value -= 4;
     value += (Number(person.prev_satisfaction) || 0) / 25;
@@ -1422,12 +1430,12 @@ function wishBuildOnce({ people, settings, calendar, coverage, jitter }: any) {
         let value = 0;
         if (wishes.text_leave.includes(date)) value += 170;
         else if (wishes.leave_dates.includes(date)) value += 90;
-        if (wishes.text_avoid.includes(date)) value += 46;
-        else if (wishes.avoid_dates.includes(date)) value += 16;
-        if (wishes.text_prefer.includes(date)) value -= 32;
-        else if (wishes.prefer_dates.includes(date)) value -= 14;
-        if ((wishes.shift_days || {})[date] === code) value -= 40;
-        else if (wishes.preferred_shift === code) value -= 12;
+        if (wishes.text_avoid.includes(date)) value += 56;
+        else if (wishes.avoid_dates.includes(date)) value += 20;
+        if (wishes.text_prefer.includes(date)) value -= 40;
+        else if (wishes.prefer_dates.includes(date)) value -= 18;
+        if ((wishes.shift_days || {})[date] === code) value -= 52;
+        else if (wishes.preferred_shift === code) value -= 16;
         return value;
       };
       let best: any = null;
@@ -2127,12 +2135,12 @@ export function improveWishes({ schedule, people, coverage, settings, calendar, 
     return statsCache.get(person.id);
   };
   const pairOf = (a: any, b: any) => [metOf(a), metOf(b)];
-  // العدالة: نقبل التبديل لو رفع الأقل رضا، أو ساب الأقل زي ما هو وزوّد المجموع.
+  // عدالة محافظة: لا نقبل تحسين رغبة شخص على حساب خفض رضا الشخص الآخر.
+  // هذا يمنع التبديلات من رفع المتوسط ظاهريًا مع الإضرار بمشارك بعينه.
   const betterPair = (before: number[], after: number[]) => {
-    const minBefore = Math.min(...before);
-    const minAfter = Math.min(...after);
-    if (minAfter !== minBefore) return minAfter > minBefore;
-    return after[0] + after[1] > before[0] + before[1];
+    const noOneWorse = after[0] >= before[0] && after[1] >= before[1];
+    const someoneBetter = after[0] > before[0] || after[1] > before[1];
+    return noOneWorse && someoneBetter;
   };
   const drop = (...ids: string[]) => ids.forEach((id) => statsCache.delete(id));
   const dayOfDate: Record<string, number> = {};

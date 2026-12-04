@@ -1,5 +1,3 @@
-import { base44 } from '@/api/base44Client';
-
 const ADMIN_TOKEN_KEY = 'g3b_admin_token';
 export const PARTICIPANT_TOKEN_KEY = 'g3b_participant_token';
 
@@ -28,58 +26,63 @@ function readParticipantToken() {
   }
 }
 
-// When many people use the app at the same moment the server may ask us to wait
-// a few seconds instead of failing. Waiting and retrying keeps it invisible.
-function retryDelay(error) {
-  const status = error && error.response && error.response.status;
-  if (status !== 429) return 0;
-  const data = error.response.data;
-  const text = data && typeof data.error === 'string' ? data.error : '';
-  if (!/rate limit/i.test(text)) return 0;
-  const match = text.match(/retry after (\d+)/i);
-  return match ? (Number(match[1]) + 1) * 1000 : 4000;
+async function callCloudflare(path, payload) {
+  try {
+    const response = await fetch(path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload || {}),
+    });
+    const data = await response.json().catch(() => ({}));
+    return { ...data, http_status: response.status };
+  } catch (error) {
+    return { error: 'الاتصال بالخدمة غير متاح حاليًا.', http_status: 503 };
+  }
 }
 
-async function invoke(name, payload, attempt = 0) {
+export async function uploadParticipantPhoto(file) {
+  const form = new FormData();
+  form.append('file', file);
+  form.append('token', readParticipantToken());
   try {
-    const response = await base44.functions.invoke(name, payload || {});
-    return response.data || {};
+    const response = await fetch('/api/participant-photo', { method: 'POST', body: form });
+    const data = await response.json().catch(() => ({}));
+    return { ...data, http_status: response.status };
   } catch (error) {
-    const delay = retryDelay(error);
-    if (delay && attempt < 2) {
-      await new Promise((resolve) => setTimeout(resolve, delay));
-      return invoke(name, payload, attempt + 1);
-    }
-    const data = error && error.response && error.response.data;
-    const status = error && error.response && error.response.status;
-    if (status === 402) {
-      return {
-        error:
-          'الخدمة متوقفة مؤقتًا: تم استهلاك حد الاستخدام الشهري للمنصة، والسيرفر مش بيقبل طلبات حاليًا. لازم ترقية الخطة أو الانتظار لحد التجديد.',
-        http_status: 402,
-        quota: true,
-      };
-    }
-    if (data && typeof data === 'object') {
-      return { ...data, http_status: status };
-    }
-    throw error;
+    return { error: 'الاتصال بخدمة الصور غير متاح حاليًا.', http_status: 503 };
   }
 }
 
 export const api = {
   pollState: (params) =>
-    invoke('getPollState', { ...(params || {}), participant_token: readParticipantToken() }),
-  participant: (action, payload) => invoke('participantAuth', { ...(payload || {}), action }),
-  reserve: (payload) => invoke('participantReserve', payload || {}),
+    callCloudflare('/api/poll-state', { ...(params || {}), participant_token: readParticipantToken(), admin_token: getAdminToken() }),
+  participant: (action, payload) =>
+    callCloudflare('/api/participant-auth', { ...(payload || {}), action }),
+  reserve: async (payload) => {
+    try {
+      const response = await fetch('/api/reserve', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload || {}),
+      });
+      const data = await response.json().catch(() => ({}));
+      return { ...data, http_status: response.status };
+    } catch (error) {
+      return {
+        ok: false,
+        code: 'unavailable',
+        message: 'الاتصال بخدمة الحجز غير متاح حاليًا.',
+      };
+    }
+  },
   adminAuth: (action, payload) =>
-    invoke('adminAuth', { ...(payload || {}), action, token: getAdminToken() }),
+    callCloudflare('/api/admin-auth', { ...(payload || {}), action, token: getAdminToken() }),
   adminPolls: (action, payload) =>
-    invoke('adminPolls', { ...(payload || {}), action, token: getAdminToken() }),
+    callCloudflare('/api/admin-polls', { ...(payload || {}), action, token: getAdminToken() }),
   adminData: (action, payload) =>
-    invoke('adminData', { ...(payload || {}), action, token: getAdminToken() }),
+    callCloudflare('/api/admin-data', { ...(payload || {}), action, token: getAdminToken() }),
   roster: (action, payload) =>
-    invoke('rosterAdmin', { ...(payload || {}), action, token: getAdminToken() }),
+    callCloudflare('/api/roster', { ...(payload || {}), action, token: getAdminToken() }),
   rosterGenerate: (payload) =>
-    invoke('rosterGenerate', { ...(payload || {}), token: getAdminToken() }),
+    callCloudflare('/api/roster-generate', { ...(payload || {}), token: getAdminToken() }),
 };

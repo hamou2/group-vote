@@ -42,7 +42,8 @@ export default function AdminTrash() {
     if (!row) return;
     setBusyId(row.id);
     setError('');
-    const data = await api.adminData('permanentlyDeleteParticipant', { participant_id: row.id });
+    // Keep the action name aligned with the Cloudflare admin-data endpoint.
+    const data = await api.adminData('permanentDeleteParticipant', { participant_id: row.id });
     setBusyId('');
     if (data && data.permanently_deleted) {
       setRows((prev) => prev.filter((item) => item.id !== row.id));
@@ -74,7 +75,7 @@ export default function AdminTrash() {
 
       <p className="rounded-2xl bg-secondary/70 px-3 py-2 text-[11px] leading-relaxed font-semibold text-secondary-foreground">
         أي حساب بتحذفه بيتنقل هنا لمدة 30 يوم وتقدر ترجعه في أي وقت بالبيانات والحجوزات. بعد المدة
-        بيتحذف نهائيًا لوحده.
+        بيتحذف نهائيًا لوحده، أو تقدر تحذفه نهائيًا فورًا.
       </p>
 
       {error ? (

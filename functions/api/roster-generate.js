@@ -1,0 +1,32 @@
+import { buildCalendar, cleanFlex, coverageFromTable, feasibility, overallSatisfaction, resolveFlexCoverage, satisfactionMap, solveRoster, validateRoster, wishFirstBuild, fairnessScore, improveWishes } from '../../base44/shared/roster.ts';
+import { personWishes } from '../../base44/shared/wishText.ts';
+const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store'}});
+const q=o=>new URLSearchParams(o).toString();
+const arr=x=>Array.isArray(x)?x:[];
+async function rows(env,table,query){const base=String(env.SUPABASE_URL||'').replace(/\/+$/,''),key=String(env.SUPABASE_SERVICE_ROLE_KEY||'');if(!base||!key)throw Error('Supabase server environment is incomplete.');const r=await fetch(base+'/rest/v1/'+table+'?'+query,{headers:{apikey:key,Authorization:'Bearer '+key},signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('Supabase query failed: '+table+' ('+r.status+')');return arr(await r.json());}
+async function patch(env,table,query,payload){const base=String(env.SUPABASE_URL||'').replace(/\/+$/,''),key=String(env.SUPABASE_SERVICE_ROLE_KEY||'');const r=await fetch(base+'/rest/v1/'+table+'?'+query,{method:'PATCH',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify(payload),signal:AbortSignal.timeout(15000)});if(!r.ok){const detail=(await r.text()).slice(0,500);throw Error('Supabase update failed: '+table+' ('+r.status+'): '+detail);}return arr(await r.json());}
+async function admin(env,token){if(!token)return null;const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token)),hash=[...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,'0')).join(''),s=(await rows(env,'admin_sessions',q({select:'admin_id,expires_at_ms',token_hash:'eq.'+hash,limit:'1'})))[0];if(!s||Number(s.expires_at_ms)<=Date.now())return null;return (await rows(env,'admin_users',q({select:'id,username,group',id:'eq.'+s.admin_id,limit:'1'})))[0]||null;}
+export async function onRequestPost({request,env}){try{const b=await request.json().catch(()=>({})),a=await admin(env,b.token);if(!a)return json({error:'الجلسة انتهت، سجّل دخول من جديد.'},401);const id=String(b.schedule_id||''),group=a.group||'';if(!id)return json({error:'الجدول غير محدد.'},400);const schedule=(await rows(env,'roster_schedules',q({select:'*',id:'eq.'+id,group:'eq.'+group,limit:'1'})))[0];if(!schedule||schedule.deleted_at)return json({error:'الجدول غير موجود.'},404);if(schedule.status==='approved')return json({error:'الجدول معتمد ومقفول.'},400);
+const [settingsRows,personRows,wishRows]=await Promise.all([rows(env,'roster_settings',q({select:'*',schedule_id:'eq.'+id,limit:'1'})),rows(env,'roster_people',q({select:'*',schedule_id:'eq.'+id,order:'order.asc',limit:'200'})),rows(env,'roster_wishes',q({select:'*',schedule_id:'eq.'+id,limit:'1000'}))]);const rawSettings=settingsRows[0];if(!rawSettings)return json({error:'احفظ إعدادات الجدول الأول.'},400);const settings={...rawSettings,shifts_per_person:Math.max(12,Math.min(31,Number(rawSettings.shifts_per_person)||12))};if(!personRows.length)return json({error:'ضيف الأشخاص والرغبات قبل التوليد.'},400);
+const calendar=buildCalendar(Number(schedule.year),Number(schedule.month),settings.days_count),people=personRows.map(p=>{const mine=wishRows.filter(w=>w.person_id===p.id),pick=k=>mine.filter(w=>w.kind===k).flatMap(w=>Array.isArray(w.dates)?w.dates:[]),base={...p,leave_dates:pick('leave'),avoid_dates:pick('avoid'),prefer_dates:pick('prefer')};return {...base,...personWishes(base,calendar)};});
+const flex=cleanFlex(settings.flexibility),required=people.length*(Number(settings.shifts_per_person)||0),coverage=resolveFlexCoverage({settings,calendar,declared:null,required}),check=feasibility(coverage,people.length,settings);if(!check.ok)return json({error:'الأرقام مش متساوية: مطلوب '+check.required+' شفت، والتغطية الحالية '+check.available+'. راجع إعدادات التغطية وعدد شفتات الفرد.'},400);
+const searchAttempts=people.length<=18?2:1;let table=solveRoster({people,coverage,settings,calendar,attempts:searchAttempts}),activeCoverage=coverage,errors=validateRoster({schedule:table,people,coverage:activeCoverage,settings,calendar}),source='solver';
+const initialMap=satisfactionMap({schedule:table,people,calendar}),initialValues=Object.values(initialMap).map(Number),initialMin=initialValues.length?Math.min(...initialValues):100;if(flex.mode==='ai'&&(errors.length>0||(people.length<=30&&initialValues.length>0&&initialMin<50))){const wish=wishFirstBuild({people,settings,calendar,coverage,attempts:1}),wishCoverage=coverageFromTable({schedule:wish,people,settings,calendar}),wishErrors=validateRoster({schedule:wish,people,coverage:wishCoverage,settings,calendar}),baseScore=fairnessScore(initialMap),wishScore=fairnessScore(satisfactionMap({schedule:wish,people,calendar}));if(wishErrors.length<errors.length||(wishErrors.length===errors.length&&wishScore>baseScore)){table=wish;activeCoverage=wishCoverage;errors=wishErrors;source='wishes';}}
+// تحسين محافظ إضافي للرغبات: يعمل فقط على الجداول الصحيحة والمجموعات الصغيرة لتجنب تجاوز حد CPU في Cloudflare.
+if(flex.mode==='ai'&&errors.length===0&&people.length<=12){
+  const beforeMap=satisfactionMap({schedule:table,people,calendar});
+  const beforeValues=Object.values(beforeMap).map(Number);
+  const beforeMin=beforeValues.length?Math.min(...beforeValues):100;
+  if(beforeMin<50){
+    const improved=improveWishes({schedule:table,people,coverage:activeCoverage,settings,calendar,passes:1});
+    const improvedErrors=validateRoster({schedule:improved,people,coverage:activeCoverage,settings,calendar});
+    const improvedMap=satisfactionMap({schedule:improved,people,calendar});
+    if(improvedErrors.length===0&&fairnessScore(improvedMap)>fairnessScore(beforeMap)){
+      table=improved;
+      errors=improvedErrors;
+      source='wishes';
+    }
+  }
+}
+const satisfaction=satisfactionMap({schedule:table,people,calendar}),overall=overallSatisfaction(satisfaction),generatedAt=new Date().toISOString(),notes='تم التوليد بالمحرك الداخلي الحتمي بدون الاعتماد على Base44 AI.';return json({schedule:table,satisfaction,overall,errors,notes,generated_at:generatedAt,persisted:false,attempts:searchAttempts+(source==='wishes'?1:0),repaired:source!=='solver',ai_error:'تم استخدام المحرك الداخلي بعد نقل التوليد من Base44.'});
+}catch(e){console.error('roster generation failed',e);return json({error:'تعذّر توليد الجدول حاليًا.'},500);}}

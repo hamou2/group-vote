@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { base44 } from '@/api/base44Client';
+import { supabase } from '@/lib/supabase';
 import { api } from '@/lib/api';
 
 // كل حجز بيبعت حدث لحظي، فبدل طلب لكل حدث بنلمّهم في طلب واحد كل شوية.
@@ -57,25 +57,13 @@ export default function usePollState(pollId) {
   }, [refresh, pollId]);
 
   useEffect(() => {
-    let unsubscribers = [];
-    try {
-      unsubscribers = [
-        base44.entities.Poll.subscribe(refreshSoon),
-        base44.entities.Department.subscribe(refreshSoon),
-        base44.entities.Reservation.subscribe(refreshSoon),
-      ];
-    } catch (error) {
-      // لو الاشتراك اللحظي مش متاح، التحديث الدوري بيكفّي.
-      unsubscribers = [];
-    }
+    if (!supabase) return undefined;
+    const channel = supabase
+      .channel('poll-state-changes')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'poll_change_events' }, refreshSoon)
+      .subscribe();
     return () => {
-      unsubscribers.forEach((unsubscribe) => {
-        try {
-          if (typeof unsubscribe === 'function') unsubscribe();
-        } catch (error) {
-          /* already closed */
-        }
-      });
+      supabase.removeChannel(channel);
     };
   }, [refreshSoon]);
 

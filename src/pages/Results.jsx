@@ -4,12 +4,14 @@ import { BarChart3, ChevronLeft, Loader2 } from 'lucide-react';
 import PollResults from '@/components/results/PollResults';
 import { Button } from '@/components/ui/button';
 import usePollState from '@/hooks/usePollState';
+import { useParticipant } from '@/lib/participantStore';
 import { monthYearLabel } from '@/lib/format';
 import { statusLabel } from '@/lib/pollStatus';
 
 export default function Results() {
   const { pollId } = useParams();
   const { state, loading } = usePollState(pollId);
+  const { participant } = useParticipant();
 
   if (loading && !state) {
     return (
@@ -58,7 +60,10 @@ export default function Results() {
     );
   }
 
-  const polls = ((state && state.polls) || []).filter((poll) => poll.can_view !== false);
+  // Public cross-group viewing is intentionally available only through /live.
+  const polls = ((state && state.polls) || []).filter(
+    (poll) => participant && poll.group === participant.group && poll.can_view !== false
+  );
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6">

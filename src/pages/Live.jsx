@@ -18,7 +18,7 @@ function hasLiveOrSoon(polls, now) {
 
 function hasUpcoming(polls, now) {
   return (polls || []).some((poll) => {
-    if (poll.status !== 'scheduled') return false;
+    if (poll.status !== 'scheduled' || poll.results_public !== true || poll.can_view === false) return false;
     const start = Date.parse(poll.start_at);
     return Number.isFinite(start) && start > now;
   });
