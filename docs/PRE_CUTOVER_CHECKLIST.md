@@ -8,7 +8,7 @@ This checklist reflects the migration branch at the current checkpoint. A succes
 - `src/hooks/usePollState.js` subscribes to Supabase Realtime changes on `poll_change_events` and falls back to periodic refresh.
 - Cloudflare Functions exist for participant auth, admin auth/data/polls, poll state, reservation, roster management, roster generation, health, and participant photo upload.
 - The participant-auth endpoint contains handlers for registration, password login, recovery-code login, recovery-code rotation, session restore, profile update, logout, and account deletion. Their live Supabase behavior and legacy-data compatibility still require staging end-to-end verification.
-- Supabase SQL migrations define the initial schema, atomic reservation RPC, poll-change events, photo bucket and upload policy lockdown, transactional recovery-code use and rotation, atomic admin lockout, participant-auth rate limiting, reservation group enforcement, capacity-change serialization, and database-level approved-roster immutability (migrations `0002`–`0013`).
+- Supabase SQL migrations define the initial schema, atomic reservation RPC, poll-change events, photo bucket and upload policy lockdown, transactional recovery-code use and rotation, atomic admin lockout, participant-auth rate limiting, reservation group enforcement, capacity-change serialization, and database-level approved-roster immutability (migrations `0002`–`0013`), and a database-level global scheduled-poll time guard (migration `0020`): at most four scheduled polls in any 15-minute window, with concurrent creation serialized by an advisory transaction lock.
 
 ## Participant authentication — remaining work
 - Confirm the frontend registration, recovery-code login, password recovery/reset, profile update, account deletion, and recovery-code rotation all have complete Cloudflare implementations and no hidden legacy Base44 path.
@@ -40,7 +40,7 @@ This checklist reflects the migration branch at the current checkpoint. A succes
 ## Functional and security tests
 - Participant: register, login, recovery, restore session, logout, profile edit, photo upload, account deletion, and recovery-code rotation.
 - Admin: login, group permissions, owner-only actions, password requests, lockout, audit history, and session revocation.
-- Polls: create/edit/publish/close, visibility, group restrictions, realtime updates, and result display.
+- Polls: create/edit/publish/close, visibility, group restrictions, realtime updates, and result display. Migration `0020` enforces no more than four scheduled polls whose start times fall within a 15-minute window, across all admin groups; a fifth conflicting poll returns a clear HTTP 409 message. Apply and verify this migration in the target Supabase project.
 - Reservations: create/change, admin seats, full capacity, duplicate requests, concurrent requests, exact participant/poll group matching, and atomic capacity enforcement. Migration `0011` blocks cross-group and unscoped legacy bookings; migration `0012` serializes capacity reductions/deletions with the reservation RPC and rejects capacity below existing reservations.
 - Approved roster schedules are now locked at both the API and database layers: parent schedule changes, settings, people, wishes, and generation are blocked until explicitly reopened. Migration `0013` serializes child edits against approval and permits safe reopen/soft-delete/restore flows; CI checks the database triggers and API path. Rosters: create/edit/copy, settings, people, wishes, generation, validation, approval/reopen, export, delete/restore/purge.
 - Storage: authenticated upload, MIME/signature/size checks, cooldown, public read behavior, and photo cleanup.
@@ -56,7 +56,7 @@ Do not switch the production domain, merge the migration branch, delete Base44 d
 6. The owner explicitly approves the production cutover.
 
 ## Current release status
-- The previous migration checkpoint passed CI. Subsequent changes add stricter legacy-record group isolation, reservation group enforcement, and database-level capacity guards; the latest CI run must be checked before treating these changes as validated.
+- The migration branch has a successful CI run on commit `ff4f3980c0d90d983fb137606cb8c9e6acdfe280` (2026-12-04), including build, lint, auth tests, and dependency audit. The workflow has since been strengthened to assert migration `0020` and its API conflict handling; wait for that new run to pass before treating the updated branch as validated.
 - CI covers dependency installation, static assertions, auth cryptography tests, and production build only; it does not connect to the live Supabase project or run browser end-to-end tests.
 - Pull Request #1 remains open and draft. The migration branch is not the production branch.
 - Do not describe this migration as complete until the staging integration and data reconciliation gates pass.
