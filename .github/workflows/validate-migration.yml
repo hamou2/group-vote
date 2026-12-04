@@ -208,9 +208,9 @@ jobs:
           grep -Fq "if (!GROUPS.includes(adminGroup))" "$auth"
           grep -Fq "!GROUPS.includes(group)" "$polls"
           grep -Fq "!GROUPS.includes(g)" "$state"
-          grep -Fq "participantVisible=(participant,group)=>participant.group?participant.group===group:group==='3B'" "$polls"
+          grep -Fq "participantVisible=(participant,group)=>normalizeGroup(participant.group)?normalizeGroup(participant.group)===normalizeGroup(group):normalizeGroup(group)==='3B'" "$polls"
           grep -Fq "visibleReservations=reservations.filter(r=>r.is_admin||visibleIds.has(r.participant_id))" "$polls"
-          grep -Fq "participantVisible=(p,g)=>p.group?p.group===g:g==='3B'" "$state"
+          grep -Fq "participantVisible=(p,g)=>normalizeGroup(p.group)?normalizeGroup(p.group)===normalizeGroup(g):normalizeGroup(g)==='3B'" "$state"
           grep -Fq "visibleReservations=res.filter(r=>r.is_admin||!!pm[r.participant_id])" "$state"
           if grep -nF -e "admin.group || OWNER_GROUP" -e "a.group || '3B'" "$auth" "$polls" "$state"; then
             echo "An unassigned admin is still implicitly treated as owner group 3B."
