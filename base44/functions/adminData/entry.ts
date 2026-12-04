@@ -27,11 +27,11 @@ async function purgeParticipant(services, participantId) {
   const reservations = asArray(
     await services.Reservation.filter({ participant_id: participantId }, { limit: 500 })
   );
-  await Promise.allSettled(reservations.map((r) => services.Reservation.delete(r.id)));
+  await Promise.all(reservations.map((r) => services.Reservation.delete(r.id)));
   const sessions = asArray(
     await services.ParticipantSession.filter({ participant_id: participantId }, { limit: 50 })
   );
-  await Promise.allSettled(sessions.map((s) => services.ParticipantSession.delete(s.id)));
+  await Promise.all(sessions.map((s) => services.ParticipantSession.delete(s.id)));
   await services.Participant.delete(participantId);
 }
 
@@ -212,6 +212,22 @@ export default async function (req) {
           ),
         }));
       return Response.json({ participants: rows, purge_days: TRASH_DAYS });
+    }
+
+    if (body.action === 'permanentlyDeleteParticipant') {
+      const participantId = String(body.participant_id || '');
+      if (!participantId) return Response.json({ error: 'المشارك غير محدد.' }, { status: 400 });
+      const participant = await services.Participant
+        .get(participantId)
+        .catch((e) => (e.status === 404 ? null : Promise.reject(e)));
+      if (!participant) return Response.json({ error: 'الحساب مش موجود.' }, { status: 404 });
+      if (!participant.deleted_at) {
+        return Response.json({ error: 'لا يمكن الحذف النهائي إلا للحسابات الموجودة في سلة المحذوفات.' }, { status: 409 });
+      }
+      await purgeParticipant(services, participantId);
+      await audit(services, admin, 'participant_permanently_deleted', participantId,
+        `حذف نهائي لمشارك من سلة المحذوفات: ${participant.full_name}`);
+      return Response.json({ permanently_deleted: true });
     }
 
     if (body.action === 'restoreParticipant') {

@@ -86,6 +86,17 @@ function asArray(result) {
   return Array.isArray(result) ? result : result.items || [];
 }
 
+// PostgreSQL JSONB may return object keys in a different order than the
+// original payload. Compare canonical JSON so a successful save is not
+// incorrectly reported as a failed persistence operation.
+function stableJson(value) {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${stableJson(value[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
 function normalizeSchedule(raw, people, calendar, codes) {
   const table = {};
   const keys = Object.keys(raw || {});
@@ -688,18 +699,34 @@ export default async function (req) {
         actual[String(item.day)] = counts;
       });
       await services.RosterSettings.update(settingsRow.id, { coverage: actual });
+      const savedSettings = await services.RosterSettings.get(settingsRow.id);
+      if (!savedSettings || stableJson(savedSettings.coverage || {}) !== stableJson(actual)) {
+        throw new Error('لم يتم تأكيد حفظ تغطية الجدول في قاعدة البيانات.');
+      }
     }
 
     const satisfaction = satisfactionMap({ schedule: table, people, settings, calendar });
     const overall = overallSatisfaction(satisfaction);
-
+    const generatedAt = new Date().toISOString();
     await services.RosterSchedule.update(scheduleId, {
       schedule: table,
       satisfaction,
       overall_satisfaction: overall,
-      generated_at: new Date().toISOString(),
+      generated_at: generatedAt,
       notes,
     });
+
+    // لا نعلن نجاح التوليد اعتمادًا على استجابة الكتابة فقط؛ نقرأ السجل مجددًا
+    // ونتأكد أن الجدول والتوقيت وصلا فعلًا إلى قاعدة البيانات.
+    const persisted = await services.RosterSchedule.get(scheduleId);
+    if (
+      !persisted ||
+      !persisted.generated_at ||
+      persisted.generated_at !== generatedAt ||
+      stableJson(persisted.schedule || {}) !== stableJson(table)
+    ) {
+      throw new Error('لم يتم تأكيد حفظ الجدول في قاعدة البيانات. لم يتم اعتبار التوليد ناجحًا.');
+    }
     await audit(
       services,
       admin,
