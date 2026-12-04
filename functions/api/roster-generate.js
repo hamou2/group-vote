@@ -1,4 +1,4 @@
-import { buildCalendar, cleanFlex, coverageFromTable, feasibility, overallSatisfaction, resolveFlexCoverage, satisfactionMap, solveRoster, validateRoster, wishFirstBuild, fairnessScore } from '../../base44/shared/roster.ts';
+import { buildCalendar, cleanFlex, coverageFromTable, feasibility, overallSatisfaction, resolveFlexCoverage, satisfactionMap, solveRoster, validateRoster, wishFirstBuild, fairnessScore, improveWishes } from '../../base44/shared/roster.ts';
 import { personWishes } from '../../base44/shared/wishText.ts';
 const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store'}});
 const q=o=>new URLSearchParams(o).toString();
@@ -12,5 +12,21 @@ const calendar=buildCalendar(Number(schedule.year),Number(schedule.month),settin
 const flex=cleanFlex(settings.flexibility),required=people.length*(Number(settings.shifts_per_person)||0),coverage=resolveFlexCoverage({settings,calendar,declared:null,required}),check=feasibility(coverage,people.length,settings);if(!check.ok)return json({error:'الأرقام مش متساوية: مطلوب '+check.required+' شفت، والتغطية الحالية '+check.available+'. راجع إعدادات التغطية وعدد شفتات الفرد.'},400);
 const searchAttempts=people.length<=18?2:1;let table=solveRoster({people,coverage,settings,calendar,attempts:searchAttempts}),activeCoverage=coverage,errors=validateRoster({schedule:table,people,coverage:activeCoverage,settings,calendar}),source='solver';
 if(flex.mode==='ai'&&(errors.length>0||(people.length<=30&&fairnessScore(satisfactionMap({schedule:table,people,calendar}))<50))){const wish=wishFirstBuild({people,settings,calendar,coverage,attempts:1}),wishCoverage=coverageFromTable({schedule:wish,people,settings,calendar}),wishErrors=validateRoster({schedule:wish,people,coverage:wishCoverage,settings,calendar}),baseScore=fairnessScore(satisfactionMap({schedule:table,people,calendar})),wishScore=fairnessScore(satisfactionMap({schedule:wish,people,calendar}));if(wishErrors.length<errors.length||(wishErrors.length===errors.length&&wishScore>baseScore)){table=wish;activeCoverage=wishCoverage;errors=wishErrors;source='wishes';}}
+// تحسين محافظ إضافي للرغبات: يعمل فقط على الجداول الصحيحة والمجموعات الصغيرة لتجنب تجاوز حد CPU في Cloudflare.
+if(flex.mode==='ai'&&errors.length===0&&people.length<=12){
+  const beforeMap=satisfactionMap({schedule:table,people,calendar});
+  const beforeValues=Object.values(beforeMap).map(Number);
+  const beforeMin=beforeValues.length?Math.min(...beforeValues):100;
+  if(beforeMin<50){
+    const improved=improveWishes({schedule:table,people,coverage:activeCoverage,settings,calendar,passes:1});
+    const improvedErrors=validateRoster({schedule:improved,people,coverage:activeCoverage,settings,calendar});
+    const improvedMap=satisfactionMap({schedule:improved,people,calendar});
+    if(improvedErrors.length===0&&fairnessScore(improvedMap)>fairnessScore(beforeMap)){
+      table=improved;
+      errors=improvedErrors;
+      source='wishes';
+    }
+  }
+}
 const satisfaction=satisfactionMap({schedule:table,people,calendar}),overall=overallSatisfaction(satisfaction),generatedAt=new Date().toISOString(),notes='تم التوليد بالمحرك الداخلي الحتمي بدون الاعتماد على Base44 AI.';return json({schedule:table,satisfaction,overall,errors,notes,generated_at:generatedAt,persisted:false,attempts:searchAttempts+(source==='wishes'?1:0),repaired:source!=='solver',ai_error:'تم استخدام المحرك الداخلي بعد نقل التوليد من Base44.'});
 }catch(e){console.error('roster generation failed',e);return json({error:'تعذّر توليد الجدول حاليًا.'},500);}}
