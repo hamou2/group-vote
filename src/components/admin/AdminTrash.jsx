@@ -131,11 +131,7 @@ export default function AdminTrash() {
                 disabled={busyId === row.id}
                 onClick={() => setDeleteTarget(row)}
               >
-                {busyId === row.id ? (
-                  <Loader2 className="me-1.5 h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Trash2 className="me-1.5 h-3.5 w-3.5" />
-                )}
+                <Trash2 className="me-1.5 h-3.5 w-3.5" />
                 حذف نهائي
               </Button>
             </li>
