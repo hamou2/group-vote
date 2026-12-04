@@ -71,7 +71,7 @@ export default function SetupMonthCard({ schedule, draft, setDraft, calendar, co
             min={12}
             max={31}
             value={Math.max(12, Number(draft.shifts_per_person) || 12)}
-            onChange={(event) => patch({ shifts_per_person: Math.max(12, Math.min(31, Number(event.target.value) || 12)) })
+            onChange={(event) => patch({ shifts_per_person: Math.max(12, Math.min(31, Number(event.target.value) || 12)) })}
           />
           <p className="text-[10px] text-muted-foreground">الأساسي 12 شفت — بيتطبق على كل شخص بالظبط.</p>
         </div>
