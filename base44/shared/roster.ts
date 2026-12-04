@@ -844,9 +844,13 @@ export function fairnessScore(map) {
   if (!values.length) return 0;
   const avg = values.reduce((a, b) => a + b, 0) / values.length;
   const min = Math.min(...values);
-  // حد أدنى مقبول: أي شخص تحت 50% بيخصم من درجة الجدول كله.
-  const below = values.filter((value) => value < 50).length;
-  return Math.round(avg * 0.6 + min * 0.4) - below * 6;
+  // نوجّه الاختيار بقوة لرفع أصحاب الرضا الأقل من 50% دون تزوير النسبة الفعلية.
+  const below = values.filter((value) => value < 50);
+  const averageDeficit = below.length
+    ? below.reduce((sum, value) => sum + (50 - value), 0) / values.length
+    : 0;
+  // وزن أعلى لأقل رضا، مع عقوبة متدرجة لكل نقطة نقص عن 50%.
+  return Math.round(avg * 0.4 + min * 0.6 - averageDeficit * 0.9 - below.length * 4);
 }
 
 // بناء جدول مبدئي بالكود (بدون AI) يلتزم بالقيود الصارمة قدر الإمكان،
